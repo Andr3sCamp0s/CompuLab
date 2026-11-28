@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from enum import Enum
 
@@ -12,6 +12,9 @@ DOS_DECIMALES = Decimal("0.01")
 CERO = Decimal("0.00")
 SEGUNDOS_POR_HORA = Decimal("3600")
 
+def inicio_semana_domingo(fecha: date) -> date:
+    """Devuelve el domingo correspondiente a la semana de una fecha."""
+    return fecha - timedelta(days=(fecha.weekday() + 1) % 7)
 
 def _validar_fecha_con_zona(valor: datetime, nombre_campo: str) -> None:
     if valor.tzinfo is None or valor.utcoffset() is None:
@@ -151,10 +154,9 @@ class MarcaAsistencia:
         segundos = Decimal(str(int((self._salida - self._entrada).total_seconds())))
         return _redondear(segundos / SEGUNDOS_POR_HORA)
 
-    def semana_iso(self) -> tuple[int, int]:
-        """Identificador (año_iso, semana_iso) para controlar el tope semanal de Becas."""
-        calendario = self._entrada.isocalendar()
-        return (calendario.year, calendario.week)
+    def inicio_semana(self) -> date:
+        """Devuelve el domingo que inicia la semana de la marca."""
+        return inicio_semana_domingo(self._entrada.date())
 
     def es_con_recargo(self, politica: PoliticaRecargo) -> bool:
         """Determina si las horas de esta marca llevan recargo según la política vigente."""

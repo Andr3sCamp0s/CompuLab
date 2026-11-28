@@ -6,7 +6,7 @@ se declaran como Protocol para mantener el dominio desacoplado y testeable con d
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, date
 from typing import Any, Protocol
 
 from compulab.dominio.liquidacion import (
@@ -87,7 +87,7 @@ class RepositorioTurnos(Protocol):
     """Consulta y persistencia de turnos de laboratorio."""
 
     def de_asistente_en_semana(
-        self, id_asistente: str, anno_iso: int, semana_iso: int
+        self, id_asistente: str, inicio_semana: date
     ) -> list[Any]: ...
 
     def de_laboratorio_en_rango(
@@ -109,7 +109,7 @@ class RepositorioReservas(Protocol):
     def activas_de_estudiante(self, carne_estudiante: str) -> list[Any]: ...
 
     def de_estudiante_en_semana(
-        self, carne_estudiante: str, anno_iso: int, semana_iso: int
+        self, carne_estudiante: str, inicio_semana: date
     ) -> list[Any]: ...
 
     def de_maquina_en_rango(

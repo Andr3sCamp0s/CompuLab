@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, date
 from decimal import Decimal
 
 from compulab.dominio.errores import (
@@ -150,9 +150,10 @@ class CerrarMes:
         marcas: list[MarcaAsistencia],
     ) -> tuple[Decimal, Decimal, Decimal]:
         """Separa horas regulares, con recargo y exceso no pagado respetando el tope semanal."""
-        por_semana: dict[tuple[int, int], list[MarcaAsistencia]] = defaultdict(list)
+        por_semana: dict[date, list[MarcaAsistencia]] = defaultdict(list)
+
         for marca in marcas:
-            por_semana[marca.semana_iso()].append(marca)
+            por_semana[marca.inicio_semana()].append(marca)
 
         horas_regulares = CERO
         horas_con_recargo = CERO
