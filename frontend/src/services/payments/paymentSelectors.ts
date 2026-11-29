@@ -191,8 +191,12 @@ export function getApplicableSurchargePolicy(
 
 export function shiftQualifiesForSurcharge(
   shiftStartAt: string,
-  _policy: SurchargePolicy
+  policy: SurchargePolicy
 ): boolean {
+  // The percentage affects the amount, not eligibility.
+  // Keep the existing signature for callers.
+  void policy
+
   const day = getDayOfWeek(
     shiftStartAt
   )
