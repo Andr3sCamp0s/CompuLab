@@ -12,12 +12,14 @@ import PageHeader from './components/common/PageHeader'
 import SupportDashboard from './pages/support/SupportDashboard'
 import PaymentsPage from './pages/support/PaymentsPage'
 import PoliciesPage from './pages/support/PoliciesPage'
+import RecruitmentPage from './pages/support/RecruitmentPage'
 
 import SchedulesPage from './pages/schedules/SchedulesPage'
 import ShiftRequestsPage from './pages/schedules/ShiftRequestsPage'
 
 import ReserveMachinePage from './pages/student/ReserveMachinePage'
 import MyReservationsPage from './pages/student/MyReservationsPage'
+import ApplicationsPage from './pages/student/ApplicationsPage'
 
 import AttendancePage from './pages/assistant/AttendancePage'
 import MyShiftsPage from './pages/assistant/MyShiftsPage'
@@ -99,6 +101,24 @@ function App() {
             role={role}
             profile={profile}
             onNavigate={handleNavigate}
+          />
+        )
+
+      case 'applications':
+        return (
+          <ApplicationsPage
+            key={profile.id}
+            role={role}
+            profile={profile}
+          />
+        )
+
+      case 'recruitment':
+        return (
+          <RecruitmentPage
+            key={profile.id}
+            role={role}
+            profile={profile}
           />
         )
 
