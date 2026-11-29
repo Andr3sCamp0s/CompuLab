@@ -1,3 +1,4 @@
+import { recordOperationalNotices } from '../events/operationalEvents'
 import type { DemoState } from '../../domain/state'
 import type { Role } from '../../domain/roles'
 import type { Machine } from '../../domain/laboratories'
@@ -191,7 +192,7 @@ export function reportMachineFailure(
 
     affectedReservations,
 
-    state: {
+    state: recordOperationalNotices(state, {
       ...state,
 
       machines: state.machines.map(
@@ -202,7 +203,16 @@ export function reportMachineFailure(
       ),
 
       reservations,
-    },
+      machineIncidents: [...state.machineIncidents, {
+        id: `FAIL-${machine.id}-${state.machineIncidents.length}`,
+        machineId: machine.id,
+        reportedAt: state.now,
+        observedAt: state.now,
+        reportedBy: input.actorId,
+        repairedAt: null,
+        repairedBy: null,
+      }],
+    }),
   }
 }
 
@@ -239,6 +249,10 @@ export function registerMachineRepair(
     )
   }
 
+  if (!Number.isFinite(new Date(state.now).getTime())) {
+    return failure('INVALID_CLOCK', 'La fecha del sistema no es válida.')
+  }
+
   if (machine.status === 'DISPONIBLE') {
     return failure(
       'ALREADY_OPERATIONAL',
@@ -260,6 +274,12 @@ export function registerMachineRepair(
 
     state: {
       ...state,
+
+      machineIncidents: state.machineIncidents.map(incident =>
+        incident.machineId === machine.id && incident.repairedAt === null
+          ? { ...incident, repairedAt: state.now, repairedBy: input.actorId }
+          : incident
+      ),
 
       machines: state.machines.map(
         (item) =>

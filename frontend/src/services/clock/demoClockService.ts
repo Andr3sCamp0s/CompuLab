@@ -1,3 +1,4 @@
+import { recordOperationalNotices } from '../events/operationalEvents'
 import type { DemoState } from '../../domain/state'
 import type { Shift } from '../../domain/schedules'
 
@@ -138,10 +139,10 @@ export function processReservationEvents(
   )
 
   return changed
-    ? {
+    ? recordOperationalNotices(state, {
         ...state,
         reservations,
-      }
+      })
     : state
 }
 
@@ -216,10 +217,10 @@ export function processUncoveredShifts(
   )
 
   return changed
-    ? {
+    ? recordOperationalNotices(state, {
         ...state,
         shifts,
-      }
+      })
     : state
 }
 

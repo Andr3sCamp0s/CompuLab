@@ -1,3 +1,4 @@
+import WeeklyMachineReport from '../../components/common/WeeklyMachineReport'
 import { useState } from 'react'
 import { Button, Card } from '@heroui/react'
 
@@ -502,6 +503,8 @@ export default function LaboratoriesPage({
           No hay laboratorios disponibles.
         </p>
       )}
+
+      {selected && isSupport && <WeeklyMachineReport laboratoryId={selected.laboratory.id} referenceDate={referenceDate} />}
 
       {/* Selected laboratory */}
 

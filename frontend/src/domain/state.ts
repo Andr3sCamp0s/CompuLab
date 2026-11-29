@@ -1,3 +1,5 @@
+import type { MachineIncident, OperationalNotice } from './operationalEvents'
+
 import type {
   Campus,
   Laboratory,
@@ -32,6 +34,8 @@ export type DemoState = {
   campuses: Campus[]
   laboratories: Laboratory[]
   machines: Machine[]
+  machineIncidents: MachineIncident[]
+  notices: OperationalNotice[]
 
   assistants: Assistant[]
   shifts: Shift[]

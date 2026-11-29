@@ -1,3 +1,4 @@
+import OperationalNotices from '../../components/common/OperationalNotices'
 import { useState } from 'react'
 
 import { Button, Card } from '@heroui/react'
@@ -268,6 +269,7 @@ export default function MyReservationsPage({
 
   return (
     <section className="space-y-6">
+      <OperationalNotices userId={profile.id} />
 
       {/* Header */}
 
