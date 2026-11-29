@@ -1,0 +1,88 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+:root,
+.light,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Brand */
+  --accent: #2457d6;
+  --accent-foreground: #ffffff;
+
+  /* Surfaces */
+  --background: #f5f7fb;
+  --foreground: #17253b;
+  --surface: #ffffff;
+  --surface-foreground: #17253b;
+  --muted: #64748b;
+  --border: #e2e8f0;
+
+  /* Semantic colors */
+  --success: #30bd63;
+  --success-foreground: #ffffff;
+
+  --warning: #f3d13c;
+  --warning-foreground: #ffffff;
+
+  --danger: #cf0202;
+  --danger-foreground: #ffffff;
+
+  /* Shape */
+  --radius: 0.75rem;
+}
+
+/* Global styles */
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/* Accessibility */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Mobile navigation */
+.mobile-navigation {
+  position: fixed;
+  inset: 0 auto 0 0;
+  margin: 0;
+  padding: 0;
+  width: min(20rem, 90vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background: var(--surface);
+  color: var(--foreground);
+  overflow: hidden;
+}
+
+.mobile-navigation::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+
+body:has(.mobile-navigation[open]) {
+  overflow: hidden;
+}
