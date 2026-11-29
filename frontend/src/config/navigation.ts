@@ -1,20 +1,29 @@
 import {
   LayoutDashboard,
   CalendarDays,
+  CalendarCheck,
+  CalendarClock,
   Monitor,
+  Clock3,
+  ArrowLeftRight,
+  GraduationCap,
+  Building2,
   Users,
   Wallet,
-  Clock,
-  ArrowLeftRight,
-  ClipboardList,
+  Settings2,
   AlertTriangle,
-  Settings,
 } from 'lucide-react'
 
 import type { Role } from '../domain/roles'
-import type { NavigationItem } from '../layouts/Sidebar'
 
-export const navigation: Record<Role, NavigationItem[]> = {
+import type {
+  NavigationItem,
+} from '../layouts/Sidebar'
+
+export const navigation: Record<
+  Role,
+  NavigationItem[]
+> = {
   student: [
     {
       id: 'student-home',
@@ -29,12 +38,12 @@ export const navigation: Record<Role, NavigationItem[]> = {
     {
       id: 'my-reservations',
       label: 'Mis reservas',
-      icon: CalendarDays,
+      icon: CalendarCheck,
     },
     {
       id: 'applications',
       label: 'Convocatorias',
-      icon: ClipboardList,
+      icon: GraduationCap,
     },
   ],
 
@@ -42,7 +51,7 @@ export const navigation: Record<Role, NavigationItem[]> = {
     {
       id: 'attendance',
       label: 'Mi jornada',
-      icon: Clock,
+      icon: Clock3,
     },
     {
       id: 'my-shifts',
@@ -98,12 +107,27 @@ export const navigation: Record<Role, NavigationItem[]> = {
     {
       id: 'all-schedules',
       label: 'Horarios',
-      icon: CalendarDays,
+      icon: CalendarClock,
+    },
+    {
+      id: 'shift-requests',
+      label: 'Cambios de turno',
+      icon: ArrowLeftRight,
     },
     {
       id: 'laboratories',
       label: 'Laboratorios',
+      icon: Building2,
+    },
+    {
+      id: 'all-machines',
+      label: 'Máquinas',
       icon: Monitor,
+    },
+    {
+      id: 'incidents',
+      label: 'Incidencias',
+      icon: AlertTriangle,
     },
     {
       id: 'recruitment',
@@ -118,7 +142,7 @@ export const navigation: Record<Role, NavigationItem[]> = {
     {
       id: 'policies',
       label: 'Tarifas y políticas',
-      icon: Settings,
+      icon: Settings2,
     },
   ],
 }

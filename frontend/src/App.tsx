@@ -1,7 +1,5 @@
 import { useState } from 'react'
 
-import { ArrowLeftRight } from 'lucide-react'
-
 import MainLayout from './layouts/MainLayout'
 
 import type { Role } from './domain/roles'
@@ -13,6 +11,7 @@ import PageHeader from './components/common/PageHeader'
 
 import SupportDashboard from './pages/support/SupportDashboard'
 import PaymentsPage from './pages/support/PaymentsPage'
+import PoliciesPage from './pages/support/PoliciesPage'
 
 import SchedulesPage from './pages/schedules/SchedulesPage'
 import ShiftRequestsPage from './pages/schedules/ShiftRequestsPage'
@@ -26,6 +25,9 @@ import ShiftOffersPage from './pages/assistant/ShiftOffersPage'
 
 import MachinesPage from './pages/machines/MachinesPage'
 
+import LaboratoriesPage from './pages/laboratories/LaboratoriesPage'
+import IncidentsPage from './pages/laboratories/IncidentsPage'
+
 function App() {
   const [role, setRole] = useState<Role>(
     'support-coordinator'
@@ -37,25 +39,7 @@ function App() {
 
   const profile = profiles[role]
 
-  const baseNavigation = navigation[role]
-
-  const navigationItems =
-    role === 'support-coordinator' &&
-    !baseNavigation.some(
-      (item) => item.id === 'shift-requests'
-    )
-      ? [
-          ...baseNavigation.slice(0, 2),
-
-          {
-            id: 'shift-requests',
-            label: 'Cambios de turno',
-            icon: ArrowLeftRight,
-          },
-
-          ...baseNavigation.slice(2),
-        ]
-      : baseNavigation
+  const navigationItems = navigation[role]
 
   const currentPage = navigationItems.find(
     (item) => item.id === activeItem
@@ -81,7 +65,6 @@ function App() {
 
   function renderPage() {
     switch (activeItem) {
-
       case 'support-dashboard':
         return (
           <SupportDashboard
@@ -122,6 +105,15 @@ function App() {
       case 'payments':
         return (
           <PaymentsPage
+            key={profile.id}
+            role={role}
+            profile={profile}
+          />
+        )
+
+      case 'policies':
+        return (
+          <PoliciesPage
             key={profile.id}
             role={role}
             profile={profile}
@@ -169,12 +161,33 @@ function App() {
 
       case 'assistant-machines':
       case 'lab-machines':
-      case 'laboratories':
+      case 'all-machines':
         return (
           <MachinesPage
             key={`${role}-${activeItem}`}
             role={role}
             profile={profile}
+          />
+        )
+
+      case 'laboratories':
+      case 'lab-dashboard':
+        return (
+          <LaboratoriesPage
+            key={`${role}-${activeItem}`}
+            role={role}
+            profile={profile}
+            onNavigate={handleNavigate}
+          />
+        )
+
+      case 'incidents':
+        return (
+          <IncidentsPage
+            key={profile.id}
+            role={role}
+            profile={profile}
+            onNavigate={handleNavigate}
           />
         )
 
