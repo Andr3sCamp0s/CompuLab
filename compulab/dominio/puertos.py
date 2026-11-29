@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from datetime import datetime, date
 from typing import Any, Protocol
+from compulab.dominio.asistentes import Asistente
+from compulab.dominio.horarios import Turno
 
 from compulab.dominio.liquidacion import (
     AsistenteLiquidacion,
@@ -78,23 +80,27 @@ class ExportadorBecas(Protocol):
 
 
 class RepositorioAsistentes(Protocol):
-    """Consulta de asistentes activos, su disponibilidad y su tope semanal."""
+    """Consulta y persistencia de asistentes."""
 
-    def por_id(self, id_asistente: str) -> Any: ...
-
+    def por_id(self, id_asistente: str) -> Asistente | None: ...
 
 class RepositorioTurnos(Protocol):
     """Consulta y persistencia de turnos de laboratorio."""
 
     def de_asistente_en_semana(
-        self, id_asistente: str, inicio_semana: date
-    ) -> list[Any]: ...
+        self,
+        id_asistente: str,
+        inicio_semana: date,
+    ) -> list[Turno]: ...
 
     def de_laboratorio_en_rango(
-        self, id_laboratorio: str, inicio: datetime, fin: datetime
-    ) -> list[Any]: ...
+        self,
+        id_laboratorio: str,
+        inicio: datetime,
+        fin: datetime,
+    ) -> list[Turno]: ...
 
-    def guardar(self, turno: Any) -> None: ...
+    def guardar(self, turno: Turno) -> None: ...
 
 
 class RepositorioMaquinas(Protocol):
@@ -117,3 +123,12 @@ class RepositorioReservas(Protocol):
     ) -> list[Any]: ...
 
     def guardar(self, reserva: Any) -> None: ...
+
+class AutorizadorLaboratorios(Protocol):
+    """Verifica los permisos de los coordinadores sobre los laboratorios."""
+
+    def puede_administrar_laboratorio(
+        self,
+        id_coordinador: str,
+        id_laboratorio: str,
+    ) -> bool: ...

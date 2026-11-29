@@ -3,9 +3,8 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Iterable
 
 from compulab.dominio.errores import TurnoInvalido
 
@@ -24,109 +23,6 @@ def _validar_fecha_con_zona(valor: datetime, campo: str) -> None:
         raise TurnoInvalido(f"{campo} debe incluir una zona horaria explícita.")
 
 
-class HorarioDisponibilidad:
-    """
-    Bloque semanal en el que un asistente indicó que puede trabajar.
-
-    dia utiliza la convención de Python:
-    lunes = 0, martes = 1, ..., domingo = 6.
-    """
-
-    def __init__(self, dia: int, hora_inicio: time, hora_fin: time) -> None:
-        if not isinstance(dia, int) or isinstance(dia, bool) or not 0 <= dia <= 6:
-            raise TurnoInvalido("El día debe estar entre 0 (domingo) y 6 (sábado).")
-
-        if not isinstance(hora_inicio, time) or not isinstance(hora_fin, time):
-            raise TurnoInvalido("Las horas de disponibilidad deben ser valores time.")
-
-        if hora_inicio.tzinfo is not None or hora_fin.tzinfo is not None:
-            raise TurnoInvalido("Las horas de disponibilidad no deben incluir zona horaria.")
-
-        if hora_inicio >= hora_fin:
-            raise TurnoInvalido("La hora de fin debe ser posterior a la hora de inicio.")
-
-        self._dia = dia
-        self._hora_inicio = hora_inicio
-        self._hora_fin = hora_fin
-
-    @property
-    def dia(self) -> int:
-        return self._dia
-
-    @property
-    def hora_inicio(self) -> time:
-        return self._hora_inicio
-
-    @property
-    def hora_fin(self) -> time:
-        return self._hora_fin
-
-    def contiene(self, inicio: datetime, fin: datetime) -> bool:
-        """Indica si el bloque cubre completamente el turno solicitado."""
-        _validar_fecha_con_zona(inicio, "inicio")
-        _validar_fecha_con_zona(fin, "fin")
-
-        if fin <= inicio or inicio.date() != fin.date():
-            return False
-
-        return (
-            (inicio.weekday() + 1) % 7 == self._dia
-            and self._hora_inicio <= inicio.time().replace(tzinfo=None)
-            and self._hora_fin >= fin.time().replace(tzinfo=None)
-        )
-
-
-class AsistenteHorario:
-    """Información del asistente necesaria para validar asignaciones de turnos."""
-
-    def __init__(
-        self,
-        id_asistente: str,
-        activo: bool,
-        tope_semanal_horas: Decimal,
-        disponibilidades: Iterable[HorarioDisponibilidad],
-    ) -> None:
-        self._id_asistente = _validar_texto(id_asistente, "id_asistente")
-
-        if not isinstance(activo, bool):
-            raise TurnoInvalido("El estado activo del asistente debe ser booleano.")
-
-        if (
-            not isinstance(tope_semanal_horas, Decimal)
-            or not tope_semanal_horas.is_finite()
-            or tope_semanal_horas <= Decimal("0")
-        ):
-            raise TurnoInvalido("El tope semanal debe ser un Decimal mayor a cero.")
-
-        bloques = tuple(disponibilidades)
-        if not all(isinstance(b, HorarioDisponibilidad) for b in bloques):
-            raise TurnoInvalido("Todas las disponibilidades deben ser HorarioDisponibilidad.")
-
-        self._activo = activo
-        self._tope_semanal_horas = tope_semanal_horas
-        self._disponibilidades = bloques
-
-    @property
-    def id_asistente(self) -> str:
-        return self._id_asistente
-
-    @property
-    def activo(self) -> bool:
-        return self._activo
-
-    @property
-    def tope_semanal_horas(self) -> Decimal:
-        return self._tope_semanal_horas
-
-    @property
-    def disponibilidades(self) -> tuple[HorarioDisponibilidad, ...]:
-        return self._disponibilidades
-
-    def esta_disponible(self, inicio: datetime, fin: datetime) -> bool:
-        """Comprueba si al menos un bloque declarado cubre el turno completo."""
-        return any(bloque.contiene(inicio, fin) for bloque in self._disponibilidades)
-
-
 class Turno:
     """Turno concreto de trabajo en un laboratorio."""
 
@@ -138,9 +34,11 @@ class Turno:
         fin: datetime,
         id_asistente: str | None = None,
         requiere_reasignacion: bool = False,
+        aceptado_fuera_disponibilidad: bool = False,
     ) -> None:
         self._id_turno = _validar_texto(id_turno, "id_turno")
         self._id_laboratorio = _validar_texto(id_laboratorio, "id_laboratorio")
+        self._aceptado_fuera_disponibilidad = aceptado_fuera_disponibilidad
         _validar_fecha_con_zona(inicio, "inicio")
         _validar_fecha_con_zona(fin, "fin")
 
@@ -201,6 +99,10 @@ class Turno:
     @property
     def activo(self) -> bool:
         return self._activo
+
+    @property
+    def aceptado_fuera_disponibilidad(self) -> bool:
+        return self._aceptado_fuera_disponibilidad
 
     @property
     def duracion_horas(self) -> Decimal:
