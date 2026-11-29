@@ -248,7 +248,7 @@ describe('CU3 - Cálculo de liquidaciones', () => {
       ).getTime()
     ).toBe(
       new Date(
-        '2026-10-19T00:00:00-06:00'
+        '2026-10-18T00:00:00-06:00'
       ).getTime()
     )
   })

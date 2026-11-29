@@ -52,8 +52,8 @@ describe('Gestión de máquinas', () => {
     overrides: Partial<MachineActionInput> = {}
   ): MachineActionInput {
     return {
-      actorId: 'USR-004',
-      actorRole: 'support-coordinator',
+      actorId: 'USR-011',
+      actorRole: 'assistant',
       machineId: 'LAB-001-PC-04',
       ...overrides,
     }
@@ -242,11 +242,11 @@ describe('Gestión de máquinas', () => {
 
   // T09
 
-  it('permite a un asistente reportar averías en su laboratorio', () => {
+  it('permite al asistente de turno reportar averías en su laboratorio', () => {
     const result = reportMachineFailure(
       state,
       createInput({
-        actorId: 'USR-002',
+        actorId: 'USR-011',
         actorRole: 'assistant',
       })
     )
@@ -319,23 +319,11 @@ describe('Gestión de máquinas', () => {
 
   // T13
 
-  it('impide al asistente registrar una reparación', () => {
-    const result = registerMachineRepair(
-      state,
-      createInput({
-        actorId: 'USR-002',
-        actorRole: 'assistant',
-        machineId: 'LAB-001-PC-10',
-      })
-    )
-
-    expect(result.ok).toBe(false)
-
-    if (!result.ok) {
-      expect(result.error.code).toBe(
-        'UNAUTHORIZED'
-      )
-    }
+  it('permite a un asistente activo asociado registrar una reparación', () => {
+    const result = registerMachineRepair(state, createInput({
+      actorId: 'USR-002', actorRole: 'assistant', machineId: 'LAB-001-PC-10',
+    }))
+    expect(result).toMatchObject({ ok: true, machine: { status: 'DISPONIBLE' } })
   })
 
   // T14
@@ -538,5 +526,54 @@ describe('Gestión de máquinas', () => {
     expect(fromAttendance).toEqual(
       fromReservations
     )
+  })
+
+  it('rechaza el reporte de un asistente asociado que no está de turno', () => {
+    expect(reportMachineFailure(state, createInput({ actorId: 'USR-002' })))
+      .toMatchObject({ ok: false, error: { code: 'ASSISTANT_NOT_ON_DUTY' } })
+  })
+
+  it('rechaza el reporte sin una entrada registrada', () => {
+    state.attendance = state.attendance.filter(record => record.shiftId !== 'SHIFT-008')
+    expect(reportMachineFailure(state, createInput()))
+      .toMatchObject({ ok: false, error: { code: 'ASSISTANT_NOT_ON_DUTY' } })
+  })
+
+  it('rechaza el reporte al terminar el horario del turno', () => {
+    state.now = '2026-11-28T12:00:00-06:00'
+    expect(reportMachineFailure(state, createInput()))
+      .toMatchObject({ ok: false, error: { code: 'ASSISTANT_NOT_ON_DUTY' } })
+  })
+
+  it('rechaza el reporte después de registrar salida anticipada', () => {
+    const result = checkOutShift(state, { actorId: 'USR-011', actorRole: 'assistant', shiftId: 'SHIFT-008' })
+    if (!result.ok) throw new Error(result.error.message)
+    expect(reportMachineFailure(result.state, createInput()))
+      .toMatchObject({ ok: false, error: { code: 'ASSISTANT_NOT_ON_DUTY' } })
+  })
+
+  it('rechaza el reporte de un coordinador', () => {
+    expect(reportMachineFailure(state, createInput({ actorId: 'USR-004', actorRole: 'support-coordinator' })))
+      .toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } })
+  })
+
+  it('rechaza el reporte en otro laboratorio asociado donde no está de turno', () => {
+    expect(reportMachineFailure(state, createInput({ machineId: 'LAB-004-PC-01' })))
+      .toMatchObject({ ok: false, error: { code: 'ASSISTANT_NOT_ON_DUTY' } })
+  })
+
+  it('rechaza la reparación de un asistente inactivo', () => {
+    expect(registerMachineRepair(state, createInput({ actorId: 'USR-012', machineId: 'LAB-002-PC-10' })))
+      .toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } })
+  })
+
+  it('rechaza la reparación de un estudiante', () => {
+    expect(registerMachineRepair(state, createInput({ actorId: 'USR-001', actorRole: 'student', machineId: 'LAB-001-PC-10' })))
+      .toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } })
+  })
+
+  it('rechaza la reparación en un laboratorio no asociado', () => {
+    expect(registerMachineRepair(state, createInput({ machineId: 'LAB-002-PC-10' })))
+      .toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } })
   })
 })

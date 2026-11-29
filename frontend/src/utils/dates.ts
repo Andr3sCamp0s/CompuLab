@@ -29,15 +29,15 @@ export function formatTime(value: string): string {
 
 export function getWeekRange(value: string) {
   // Costa Rica utiliza UTC-6.
+  // La semana comienza el domingo a las 00:00.
   const localDate = new Date(
     new Date(value).getTime() - 6 * 60 * 60 * 1000
   )
 
   const day = localDate.getUTCDay()
-  const offset = (day + 6) % 7
 
   localDate.setUTCDate(
-    localDate.getUTCDate() - offset
+    localDate.getUTCDate() - day
   )
 
   localDate.setUTCHours(6, 0, 0, 0)
@@ -113,7 +113,6 @@ export function intervalsOverlap(
       new Date(firstEnd).getTime()
   )
 }
-
 
 export function addDays(
   value: string,

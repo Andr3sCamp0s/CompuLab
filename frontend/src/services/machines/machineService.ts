@@ -8,6 +8,8 @@ import {
   getMachineAffectedReservations,
 } from './machineSelectors'
 
+import { getAssistantByUserId } from '../attendance/attendanceSelectors'
+
 export type MachineActionInput = {
   actorId: string
   actorRole: Role
@@ -20,6 +22,7 @@ export type MachineErrorCode =
   | 'ALREADY_OUT_OF_SERVICE'
   | 'ALREADY_OPERATIONAL'
   | 'INVALID_CLOCK'
+  | 'ASSISTANT_NOT_ON_DUTY'
 
 export type MachineResult =
   | {
@@ -64,14 +67,50 @@ function canAccessMachine(
   )
 }
 
+// Reporting requires an active shift and actual attendance in this lab.
+export function canReportMachineFailure(
+  state: DemoState,
+  input: MachineActionInput
+): boolean {
+  const machine = state.machines.find(item => item.id === input.machineId)
+  if (input.actorRole !== 'assistant' || !machine ||
+      !canAccessMachine(state, input, machine)) return false
+
+  const assistant = getAssistantByUserId(state, input.actorId)
+  const now = new Date(state.now).getTime()
+  if (!assistant || !Number.isFinite(now)) return false
+
+  return state.shifts.some(shift =>
+    shift.assistantId === assistant.id &&
+    shift.laboratoryId === machine.laboratoryId &&
+    shift.status === 'EN_CURSO' &&
+    new Date(shift.startAt).getTime() <= now &&
+    now < new Date(shift.endAt).getTime() &&
+    state.attendance.some(record =>
+      record.shiftId === shift.id &&
+      record.assistantId === assistant.id &&
+      record.checkOut === null &&
+      new Date(record.checkIn).getTime() <= now
+    )
+  )
+}
+
+export function canRegisterMachineRepair(
+  state: DemoState,
+  input: MachineActionInput
+): boolean {
+  const machine = state.machines.find(item => item.id === input.machineId)
+  return Boolean(machine && canAccessMachine(state, input, machine))
+}
+
 export function reportMachineFailure(
   state: DemoState,
   input: MachineActionInput
 ): MachineResult {
-  if (input.actorRole === 'student') {
+  if (input.actorRole !== 'assistant') {
     return failure(
       'UNAUTHORIZED',
-      'No tenés permisos para reportar averías.'
+      'Solo el asistente de turno puede reportar averías.'
     )
   }
 
@@ -93,18 +132,19 @@ export function reportMachineFailure(
     )
   }
 
-  if (machine.status === 'FUERA_DE_SERVICIO') {
+  if (!Number.isFinite(new Date(state.now).getTime())) {
+    return failure('INVALID_CLOCK', 'La fecha del sistema no es válida.')
+  }
+
+  if (!canReportMachineFailure(state, input)) {
     return failure(
-      'ALREADY_OUT_OF_SERVICE',
-      'La máquina ya se encuentra fuera de servicio.'
+      'ASSISTANT_NOT_ON_DUTY',
+      'Debés estar de turno con una entrada registrada en este laboratorio.'
     )
   }
 
-  if (!Number.isFinite(new Date(state.now).getTime())) {
-    return failure(
-      'INVALID_CLOCK',
-      'La fecha del sistema no es válida.'
-    )
+  if (machine.status === 'FUERA_DE_SERVICIO') {
+    return failure('ALREADY_OUT_OF_SERVICE', 'La máquina ya se encuentra fuera de servicio.')
   }
 
   const updatedMachine: Machine = {
@@ -171,12 +211,13 @@ export function registerMachineRepair(
   input: MachineActionInput
 ): MachineResult {
   if (
+    input.actorRole !== 'assistant' &&
     input.actorRole !== 'lab-coordinator' &&
     input.actorRole !== 'support-coordinator'
   ) {
     return failure(
       'UNAUTHORIZED',
-      'Solo los coordinadores pueden registrar reparaciones.'
+      'Solo asistentes y coordinadores autorizados pueden registrar reparaciones.'
     )
   }
 
@@ -191,7 +232,7 @@ export function registerMachineRepair(
     )
   }
 
-  if (!canAccessMachine(state, input, machine)) {
+  if (!canRegisterMachineRepair(state, input)) {
     return failure(
       'UNAUTHORIZED',
       'No tenés acceso al laboratorio de esta máquina.'

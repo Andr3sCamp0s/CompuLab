@@ -286,8 +286,8 @@ describe('Supervisión de laboratorios', () => {
     const result = reportMachineFailure(
       state,
       {
-        actorId: 'USR-004',
-        actorRole: supportRole,
+        actorId: 'USR-011',
+        actorRole: 'assistant',
         machineId: 'LAB-001-PC-04',
       }
     )

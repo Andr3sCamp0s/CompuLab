@@ -41,6 +41,8 @@ import {
 } from '../../services/machines/machineSelectors'
 
 import {
+  canReportMachineFailure,
+  canRegisterMachineRepair,
   reportMachineFailure,
   registerMachineRepair,
 } from '../../services/machines/machineService'
@@ -78,6 +80,9 @@ export default function MachinesPage({
 }: MachinesPageProps) {
   const { state, updateState } = useDemo()
 
+  const [selectedUserId, setSelectedUserId] = useState(profile.id)
+  const actorId = role === 'assistant' ? selectedUserId : profile.id
+
   const [campusId, setCampusId] =
     useState('all')
 
@@ -106,14 +111,14 @@ export default function MachinesPage({
     getAccessibleMachineLaboratories(
       state,
       role,
-      profile.id
+      actorId
     )
 
   const accessibleMachines =
     getAccessibleMachines(
       state,
       role,
-      profile.id
+      actorId
     )
 
   const accessibleCampuses = state.campuses.filter(
@@ -232,9 +237,14 @@ export default function MachinesPage({
         reservation.status === 'EN_USO'
     )
 
-  const canRepair =
-    role === 'support-coordinator' ||
-    role === 'lab-coordinator'
+  const machineAction = selectedMachine
+    ? { actorId, actorRole: role, machineId: selectedMachine.id }
+    : null
+
+  const canReport = machineAction !== null &&
+    canReportMachineFailure(state, machineAction)
+  const canRepair = machineAction !== null &&
+    canRegisterMachineRepair(state, machineAction)
 
   const feedbackConfirmed =
     feedback !== null &&
@@ -286,7 +296,7 @@ export default function MachinesPage({
     setFeedback(null)
 
     const input = {
-      actorId: profile.id,
+      actorId,
       actorRole: role,
       machineId: selectedMachine.id,
     }
@@ -355,6 +365,37 @@ export default function MachinesPage({
         title="Gestión de máquinas"
         description="Consultá el estado de los equipos y administrá las incidencias de los laboratorios."
       />
+
+      {role === 'assistant' && (
+        <Card className="border border-border bg-surface shadow-none">
+          <Card.Content className="gap-3 p-5">
+            <label className="space-y-2">
+              <span className="text-sm font-semibold">Asistente de demostración</span>
+              <select
+                value={selectedUserId}
+                className={inputClassName}
+                onChange={(event) => {
+                  setSelectedUserId(event.target.value)
+                  setCampusId('all')
+                  setLaboratoryId('all')
+                  setFeedback(null)
+                  clearSelection()
+                }}
+              >
+                {state.assistants.map(assistant => (
+                  <option key={assistant.id} value={assistant.userId}>
+                    {assistant.name}{assistant.status === 'INACTIVO' ? ' · Inactivo' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-xs text-muted">
+              El reporte requiere un turno en curso y una entrada registrada.
+              La identidad seleccionada es local a esta pantalla.
+            </p>
+          </Card.Content>
+        </Card>
+      )}
 
       {/* Operation feedback */}
 
@@ -1068,7 +1109,7 @@ export default function MachinesPage({
               <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
 
                 {selectedMachine.status ===
-                  'DISPONIBLE' && (
+                  'DISPONIBLE' && canReport && (
                     <Button
                       variant="outline"
                       onPress={() =>
@@ -1081,6 +1122,12 @@ export default function MachinesPage({
                       Reportar avería
                     </Button>
                   )}
+
+                {selectedMachine.status === 'DISPONIBLE' && !canReport && (
+                  <p className="text-sm text-muted">
+                    Solo el asistente de turno con entrada registrada puede reportar averías.
+                  </p>
+                )}
 
                 {selectedMachine.status ===
                   'FUERA_DE_SERVICIO' &&
@@ -1102,8 +1149,7 @@ export default function MachinesPage({
                   'FUERA_DE_SERVICIO' &&
                   !canRepair && (
                     <p className="text-sm text-muted">
-                      La reparación debe ser registrada
-                      por un coordinador.
+                      No tenés permisos para registrar esta reparación.
                     </p>
                   )}
 
