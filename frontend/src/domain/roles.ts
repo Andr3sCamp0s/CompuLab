@@ -5,6 +5,7 @@ export type Role =
   | 'support-coordinator'
 
 export type Profile = {
+  id: string
   name: string
   initials: string
   label: string
