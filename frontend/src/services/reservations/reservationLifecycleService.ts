@@ -1,22 +1,20 @@
 import type { DemoState } from '../../domain/state'
 import type { Role } from '../../domain/roles'
-
-import type {
-  Reservation,
-  CancellationReason,
-} from '../../domain/reservations'
-
-import {
-  RESERVATION_RULES,
-} from '../../domain/reservations'
-
-import {
-  intervalsOverlap,
-} from '../../utils/dates'
+import type { Reservation } from '../../domain/reservations'
 
 import {
   hasLaboratoryCoverage,
 } from './reservationSelectors'
+
+import {
+  getCheckInDeadline,
+  advanceDemoClock,
+} from '../clock/demoClockService'
+
+export {
+  getCheckInDeadline,
+  processReservationEvents,
+} from '../clock/demoClockService'
 
 export type ReservationActionInput = {
   actorId: string
@@ -68,6 +66,8 @@ function updateReservation(
   return {
     ok: true,
 
+    reservation,
+
     state: {
       ...state,
       reservations: state.reservations.map(
@@ -77,157 +77,46 @@ function updateReservation(
             : item
       ),
     },
-
-    reservation,
   }
 }
 
-export function getCheckInDeadline(
-  reservation: Reservation
-): number {
-  const start = new Date(
-    reservation.startAt
-  ).getTime()
-
-  const end = new Date(
-    reservation.endAt
-  ).getTime()
-
-  const tolerance =
-    RESERVATION_RULES.NO_SHOW_TOLERANCE_MINUTES *
-    60000
-
-  return Math.min(
-    start + tolerance,
-    end
-  )
-}
-
-// Cancel reservations affected by operational incidents.
-
-function getCancellationReason(
+function hasEffectiveCoverage(
   state: DemoState,
-  reservation: Reservation
-): CancellationReason | null {
-  const machine = state.machines.find(
-    (item) =>
-      item.id === reservation.machineId
-  )
-
-  if (!machine) {
-    return null
-  }
-
-  if (machine.status === 'FUERA_DE_SERVICIO') {
-    return 'MAQUINA_FUERA_DE_SERVICIO'
-  }
-
+  laboratoryId: string
+): boolean {
   const now = new Date(state.now).getTime()
 
-  const reservationStart = new Date(
-    reservation.startAt
-  ).getTime()
-
-  const reservationEnd = new Date(
-    reservation.endAt
-  ).getTime()
-
-  if (reservationEnd <= now) {
-    return null
-  }
-
-  const remainingStart = new Date(
-    Math.max(now, reservationStart)
-  ).toISOString()
-
-  const uncoveredShift = state.shifts.some(
-    (shift) =>
-      shift.laboratoryId === machine.laboratoryId &&
-      shift.status === 'NO_CUBIERTO' &&
-      intervalsOverlap(
-        shift.startAt,
-        shift.endAt,
-        remainingStart,
-        reservation.endAt
-      )
-  )
-
-  if (
-    uncoveredShift &&
-    !hasLaboratoryCoverage(
-      state,
-      machine.laboratoryId,
-      remainingStart,
-      reservation.endAt
-    )
-  ) {
-    return 'TURNO_NO_CUBIERTO'
-  }
-
-  return null
-}
-
-// Process cancellations and reservations with no check-in.
-
-export function processReservationEvents(
-  state: DemoState
-): DemoState {
-  const now = new Date(state.now).getTime()
-
-  let changed = false
-
-  const reservations = state.reservations.map(
-    (reservation): Reservation => {
-      if (reservation.status !== 'ACTIVA') {
-        return reservation
-      }
-
-      const reservationEnd = new Date(
-        reservation.endAt
-      ).getTime()
-
-      const cancellationReason =
-        reservationEnd > now
-          ? getCancellationReason(
-              state,
-              reservation
-            )
-          : null
-
-      if (cancellationReason) {
-        changed = true
-
-        return {
-          ...reservation,
-          status: 'CANCELADA',
-          cancellationReason,
-        }
-      }
-
+  return state.shifts.some(
+    (shift) => {
       if (
-        now >= getCheckInDeadline(reservation)
+        shift.laboratoryId !== laboratoryId ||
+        shift.status !== 'EN_CURSO' ||
+        shift.assistantId === null ||
+        new Date(shift.startAt).getTime() > now ||
+        new Date(shift.endAt).getTime() <= now
       ) {
-        changed = true
-
-        return {
-          ...reservation,
-          status: 'LIBERADA',
-        }
+        return false
       }
 
-      return reservation
+      const assistant = state.assistants.find(
+        (item) =>
+          item.id === shift.assistantId
+      )
+
+      if (assistant?.status !== 'ACTIVO') {
+        return false
+      }
+
+      return state.attendance.some(
+        (record) =>
+          record.shiftId === shift.id &&
+          record.assistantId === shift.assistantId &&
+          record.checkOut === null &&
+          new Date(record.checkIn).getTime() <= now
+      )
     }
   )
-
-  return changed
-    ? {
-        ...state,
-        reservations,
-      }
-    : state
 }
-
-// Register the student's arrival.
 
 export function checkInReservation(
   state: DemoState,
@@ -286,9 +175,7 @@ export function checkInReservation(
     )
   }
 
-  if (
-    now >= getCheckInDeadline(reservation)
-  ) {
+  if (now >= getCheckInDeadline(reservation)) {
     return failure(
       'CHECK_IN_EXPIRED',
       'El plazo para registrar tu llegada finalizó.'
@@ -311,6 +198,10 @@ export function checkInReservation(
   }
 
   if (
+    !hasEffectiveCoverage(
+      state,
+      machine.laboratoryId
+    ) ||
     !hasLaboratoryCoverage(
       state,
       machine.laboratoryId,
@@ -320,7 +211,7 @@ export function checkInReservation(
   ) {
     return failure(
       'LABORATORY_WITHOUT_COVERAGE',
-      'El laboratorio no cuenta con cobertura efectiva para el resto de la reserva.'
+      'El laboratorio no cuenta con cobertura efectiva para la reserva.'
     )
   }
 
@@ -333,8 +224,6 @@ export function checkInReservation(
     }
   )
 }
-
-// Register the end of machine usage.
 
 export function checkOutReservation(
   state: DemoState,
@@ -384,6 +273,7 @@ export function checkOutReservation(
 
   if (
     !Number.isFinite(now) ||
+    !Number.isFinite(checkIn) ||
     now < checkIn
   ) {
     return failure(
@@ -402,33 +292,14 @@ export function checkOutReservation(
   )
 }
 
-// Advance the demonstration clock and process
-// pending reservation events.
+// Compatibility with existing pages and tests.
 
 export function advanceReservationClock(
   state: DemoState,
   minutes: number
 ): DemoState {
-  if (
-    !Number.isFinite(minutes) ||
-    minutes <= 0
-  ) {
-    return state
-  }
-
-  const nextTime =
-    new Date(state.now).getTime() +
-    minutes * 60000
-
-  if (
-    !Number.isFinite(nextTime) ||
-    Math.abs(nextTime) > 8640000000000000
-  ) {
-    return state
-  }
-
-  return processReservationEvents({
-    ...state,
-    now: new Date(nextTime).toISOString(),
-  })
+  return advanceDemoClock(
+    state,
+    minutes
+  )
 }

@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { ArrowLeftRight } from 'lucide-react'
+
 import MainLayout from './layouts/MainLayout'
 
 import type { Role } from './domain/roles'
@@ -13,9 +15,16 @@ import SupportDashboard from './pages/support/SupportDashboard'
 import PaymentsPage from './pages/support/PaymentsPage'
 
 import SchedulesPage from './pages/schedules/SchedulesPage'
+import ShiftRequestsPage from './pages/schedules/ShiftRequestsPage'
 
 import ReserveMachinePage from './pages/student/ReserveMachinePage'
 import MyReservationsPage from './pages/student/MyReservationsPage'
+
+import AttendancePage from './pages/assistant/AttendancePage'
+import MyShiftsPage from './pages/assistant/MyShiftsPage'
+import ShiftOffersPage from './pages/assistant/ShiftOffersPage'
+
+import MachinesPage from './pages/machines/MachinesPage'
 
 function App() {
   const [role, setRole] = useState<Role>(
@@ -28,7 +37,25 @@ function App() {
 
   const profile = profiles[role]
 
-  const navigationItems = navigation[role]
+  const baseNavigation = navigation[role]
+
+  const navigationItems =
+    role === 'support-coordinator' &&
+    !baseNavigation.some(
+      (item) => item.id === 'shift-requests'
+    )
+      ? [
+          ...baseNavigation.slice(0, 2),
+
+          {
+            id: 'shift-requests',
+            label: 'Cambios de turno',
+            icon: ArrowLeftRight,
+          },
+
+          ...baseNavigation.slice(2),
+        ]
+      : baseNavigation
 
   const currentPage = navigationItems.find(
     (item) => item.id === activeItem
@@ -43,7 +70,7 @@ function App() {
   }
 
   function handleNavigate(id: string) {
-    const isAllowed = navigation[role].some(
+    const isAllowed = navigationItems.some(
       (item) => item.id === id
     )
 
@@ -96,6 +123,56 @@ function App() {
         return (
           <PaymentsPage
             key={profile.id}
+            role={role}
+            profile={profile}
+          />
+        )
+
+      case 'attendance':
+        return (
+          <AttendancePage
+            key={profile.id}
+            role={role}
+            profile={profile}
+          />
+        )
+
+      case 'my-shifts':
+        return (
+          <MyShiftsPage
+            key={profile.id}
+            role={role}
+            profile={profile}
+            onNavigate={handleNavigate}
+          />
+        )
+
+      case 'shift-offers':
+        return (
+          <ShiftOffersPage
+            key={profile.id}
+            role={role}
+            profile={profile}
+            onNavigate={handleNavigate}
+          />
+        )
+
+      case 'shift-requests':
+        return (
+          <ShiftRequestsPage
+            key={profile.id}
+            role={role}
+            profile={profile}
+            onNavigate={handleNavigate}
+          />
+        )
+
+      case 'assistant-machines':
+      case 'lab-machines':
+      case 'laboratories':
+        return (
+          <MachinesPage
+            key={`${role}-${activeItem}`}
             role={role}
             profile={profile}
           />
