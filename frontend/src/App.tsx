@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import MainLayout from './layouts/MainLayout'
+
 import type { Role } from './domain/roles'
 
 import { profiles } from './mocks/profiles'
@@ -9,6 +10,10 @@ import { navigation } from './config/navigation'
 import PageHeader from './components/common/PageHeader'
 
 import SupportDashboard from './pages/support/SupportDashboard'
+import SchedulesPage from './pages/schedules/SchedulesPage'
+
+import ReserveMachinePage from './pages/student/ReserveMachinePage'
+import MyReservationsPage from './pages/student/MyReservationsPage'
 
 function App() {
   const [role, setRole] = useState<Role>(
@@ -20,6 +25,7 @@ function App() {
   )
 
   const profile = profiles[role]
+
   const navigationItems = navigation[role]
 
   const currentPage = navigationItems.find(
@@ -28,7 +34,20 @@ function App() {
 
   function handleRoleChange(newRole: Role) {
     setRole(newRole)
-    setActiveItem(navigation[newRole][0].id)
+
+    setActiveItem(
+      navigation[newRole][0].id
+    )
+  }
+
+  function handleNavigate(id: string) {
+    const isAllowed = navigation[role].some(
+      (item) => item.id === id
+    )
+
+    if (isAllowed) {
+      setActiveItem(id)
+    }
   }
 
   function renderPage() {
@@ -37,7 +56,37 @@ function App() {
       case 'support-dashboard':
         return (
           <SupportDashboard
-            onNavigate={setActiveItem}
+            onNavigate={handleNavigate}
+          />
+        )
+
+      case 'all-schedules':
+      case 'lab-schedules':
+        return (
+          <SchedulesPage
+            key={role}
+            role={role}
+            profile={profile}
+          />
+        )
+
+      case 'reserve-machine':
+        return (
+          <ReserveMachinePage
+            key={profile.id}
+            role={role}
+            profile={profile}
+            onNavigate={handleNavigate}
+          />
+        )
+
+      case 'my-reservations':
+        return (
+          <MyReservationsPage
+            key={profile.id}
+            role={role}
+            profile={profile}
+            onNavigate={handleNavigate}
           />
         )
 
@@ -75,10 +124,12 @@ function App() {
       title={currentPage?.label ?? 'Inicio'}
       role={role}
       profiles={profiles}
-      onNavigate={setActiveItem}
+      onNavigate={handleNavigate}
       onRoleChange={handleRoleChange}
     >
+
       {renderPage()}
+
     </MainLayout>
   )
 }

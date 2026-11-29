@@ -1,3 +1,5 @@
+import type { DayOfWeek } from '../domain/assistants'
+
 const TIME_ZONE = 'America/Costa_Rica'
 
 export function formatDateTime(value: string): string {
@@ -54,4 +56,128 @@ export function isInCurrentWeek(
   const timestamp = new Date(value).getTime()
 
   return timestamp >= start && timestamp < end
+}
+
+const DAYS: DayOfWeek[] = [
+  'SUNDAY',
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+]
+
+export function getLocalDate(value: string): Date {
+  return new Date(
+    new Date(value).getTime() - 6 * 60 * 60 * 1000
+  )
+}
+
+export function getDayOfWeek(value: string): DayOfWeek {
+  return DAYS[getLocalDate(value).getUTCDay()]
+}
+
+export function getLocalDateKey(value: string): string {
+  return getLocalDate(value)
+    .toISOString()
+    .slice(0, 10)
+}
+
+export function timeToMinutes(time: string): number {
+  const [hours, minutes] = time.split(':').map(Number)
+
+  return hours * 60 + minutes
+}
+
+export function durationInMinutes(
+  startAt: string,
+  endAt: string
+): number {
+  return (
+    new Date(endAt).getTime() -
+    new Date(startAt).getTime()
+  ) / 60000
+}
+
+export function intervalsOverlap(
+  firstStart: string,
+  firstEnd: string,
+  secondStart: string,
+  secondEnd: string
+): boolean {
+  return (
+    new Date(firstStart).getTime() <
+      new Date(secondEnd).getTime() &&
+    new Date(secondStart).getTime() <
+      new Date(firstEnd).getTime()
+  )
+}
+
+
+export function addDays(
+  value: string,
+  days: number
+): string {
+  const date = new Date(value)
+
+  date.setUTCDate(
+    date.getUTCDate() + days
+  )
+
+  return date.toISOString()
+}
+
+export function getWeekDays(
+  referenceDate: string
+): string[] {
+  const { start } = getWeekRange(referenceDate)
+
+  return Array.from(
+    { length: 7 },
+    (_, index) =>
+      addDays(
+        new Date(start).toISOString(),
+        index
+      )
+  )
+}
+
+export function formatWeekday(
+  value: string
+): string {
+  return new Intl.DateTimeFormat('es-CR', {
+    timeZone: TIME_ZONE,
+    weekday: 'long',
+  }).format(new Date(value))
+}
+
+export function formatDayNumber(
+  value: string
+): string {
+  return new Intl.DateTimeFormat('es-CR', {
+    timeZone: TIME_ZONE,
+    day: 'numeric',
+  }).format(new Date(value))
+}
+
+export function formatWeekLabel(
+  referenceDate: string
+): string {
+  const days = getWeekDays(referenceDate)
+
+  const formatter = new Intl.DateTimeFormat(
+    'es-CR',
+    {
+      timeZone: TIME_ZONE,
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }
+  )
+
+  return formatter.formatRange(
+    new Date(days[0]),
+    new Date(days[6])
+  )
 }
