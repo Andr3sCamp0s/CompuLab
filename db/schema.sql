@@ -154,17 +154,47 @@ CREATE TABLE entrevistas (
 );
 
 CREATE TABLE categorias (
-    categoriaId       SERIAL PRIMARY KEY,
-    nombre            VARCHAR(20) NOT NULL,
-    pagoHora          NUMERIC(8,2) NOT NULL,
-    porcentajeRecargo NUMERIC(4,2) NOT NULL,
-    activo            BOOLEAN NOT NULL DEFAULT TRUE,
-
+    categoriaId SERIAL PRIMARY KEY,
+    nombre      VARCHAR(20) NOT NULL,
+    activo      BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT uq_categorias_nombre UNIQUE (nombre),
-    CONSTRAINT ck_categorias_nombre CHECK (BTRIM(nombre) <> ''),
-    CONSTRAINT ck_categorias_pago CHECK (pagoHora >= 0),
-    CONSTRAINT ck_categorias_recargo CHECK (porcentajeRecargo >= 0)
+    CONSTRAINT ck_categorias_nombre CHECK (BTRIM(nombre) <> '')
 );
+
+-- La tarifa de cada categoría y el recargo global se versionan por separado.
+-- Las fechas representan medianoche de Costa Rica, no un instante UTC.
+CREATE TABLE tarifasCategoria (
+    tarifaCategoriaId SERIAL PRIMARY KEY,
+    categoriaId      INT NOT NULL REFERENCES categorias(categoriaId),
+    vigenteDesde     DATE NOT NULL,
+    pagoHora         NUMERIC(8,2) NOT NULL CHECK (pagoHora > 0),
+    CONSTRAINT uq_tarifa_categoria_vigencia UNIQUE (categoriaId, vigenteDesde),
+    CONSTRAINT ck_tarifa_vigencia_mes CHECK (EXTRACT(DAY FROM vigenteDesde) = 1)
+);
+
+CREATE TABLE politicasRecargo (
+    politicaRecargoId SERIAL PRIMARY KEY,
+    vigenteDesde      DATE NOT NULL UNIQUE,
+    porcentajeRecargo NUMERIC(5,2) NOT NULL CHECK (porcentajeRecargo BETWEEN 0 AND 100),
+    CONSTRAINT ck_recargo_vigencia_mes CHECK (EXTRACT(DAY FROM vigenteDesde) = 1)
+);
+
+-- El registro operativo admite únicamente vigencias futuras (validado por aplicación).
+-- El historial es append-only; una nueva configuración se registra con otra fecha.
+CREATE OR REPLACE FUNCTION fn_proteger_version_economica()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'Las versiones económicas no se modifican ni eliminan.';
+END;
+$$;
+
+CREATE TRIGGER trg_proteger_tarifa_versionada
+BEFORE UPDATE OR DELETE ON tarifasCategoria
+FOR EACH ROW EXECUTE FUNCTION fn_proteger_version_economica();
+
+CREATE TRIGGER trg_proteger_recargo_versionado
+BEFORE UPDATE OR DELETE ON politicasRecargo
+FOR EACH ROW EXECUTE FUNCTION fn_proteger_version_economica();
 
 CREATE TABLE asistentes (
     asistenteId  SERIAL PRIMARY KEY,
@@ -399,12 +429,14 @@ CREATE TABLE cierresMensuales (
     cierreMensualId SERIAL PRIMARY KEY,
     mes             INT NOT NULL,
     anno            INT NOT NULL,
-    fechaCierre     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fechaCierre     TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     cerrado         BOOLEAN NOT NULL DEFAULT FALSE,
+    archivoBecas    TEXT,
+    CONSTRAINT ck_cierre_archivo CHECK (NOT cerrado OR (archivoBecas IS NOT NULL AND BTRIM(archivoBecas) <> '')),
 
     CONSTRAINT uq_cierre_mes_anno UNIQUE (mes, anno),
     CONSTRAINT ck_cierre_mes CHECK (mes BETWEEN 1 AND 12),
-    CONSTRAINT ck_cierre_anno CHECK (anno >= 2000)
+    CONSTRAINT ck_cierre_anno CHECK (anno BETWEEN 2000 AND 9998)
 );
 
 CREATE TABLE reporte (
@@ -413,10 +445,14 @@ CREATE TABLE reporte (
     mes                INT NOT NULL,
     anno               INT NOT NULL,
     asistenteId        INT NOT NULL,
-    horasPagadas       NUMERIC(8,2) NOT NULL,
-    horasExtra         NUMERIC(8,2) NOT NULL,
-    porcentajeRecargo  NUMERIC(4,2) NOT NULL,
-    horasRecargo       NUMERIC(8,2) NOT NULL,
+    carne              VARCHAR(10) NOT NULL,
+    nombreAsistente    VARCHAR(50) NOT NULL,
+    categoriaAplicada  VARCHAR(20) NOT NULL,
+    -- Horas de reporte, no se usan para recalcular montos de un cierre.
+    horasPagadas       NUMERIC(16,8) NOT NULL,
+    horasExtra         NUMERIC(16,8) NOT NULL,
+    porcentajeRecargo  NUMERIC(5,2) NOT NULL,
+    horasRecargo       NUMERIC(16,8) NOT NULL,
     pagoHora           NUMERIC(8,2) NOT NULL,
     montoTotal         NUMERIC(10,2) NOT NULL,
 
@@ -428,20 +464,50 @@ CREATE TABLE reporte (
     CONSTRAINT uq_reporte_asistente_cierre
         UNIQUE (cierreMensualId, asistenteId),
     CONSTRAINT ck_reporte_mes CHECK (mes BETWEEN 1 AND 12),
-    CONSTRAINT ck_reporte_anno CHECK (anno >= 2000),
+    CONSTRAINT ck_reporte_anno CHECK (anno BETWEEN 2000 AND 9998),
+    CONSTRAINT ck_reporte_identidad CHECK (BTRIM(carne) <> '' AND BTRIM(nombreAsistente) <> '' AND categoriaAplicada IN ('CATEGORIA_1', 'CATEGORIA_2')),
     CONSTRAINT ck_reporte_horas
         CHECK (
             horasPagadas >= 0
             AND horasExtra >= 0
             AND horasRecargo >= 0
+            AND horasRecargo <= horasPagadas
         ),
     CONSTRAINT ck_reporte_valores
         CHECK (
-            porcentajeRecargo >= 0
-            AND pagoHora >= 0
+            porcentajeRecargo BETWEEN 0 AND 100
+            AND pagoHora > 0
             AND montoTotal >= 0
         )
 );
+
+-- La cabecera se inserta abierta, se agregan las líneas y finalmente se guarda
+-- el CSV y se marca cerrada, todo en una misma transacción del adaptador.
+CREATE OR REPLACE FUNCTION fn_proteger_cierre_mensual()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.cerrado THEN
+            RAISE EXCEPTION 'El cierre debe construirse antes de finalizarse.';
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF OLD.cerrado THEN
+        RAISE EXCEPTION 'Un cierre mensual finalizado es inmutable.';
+    END IF;
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    IF NEW.cierreMensualId <> OLD.cierreMensualId OR NEW.mes <> OLD.mes OR NEW.anno <> OLD.anno THEN
+        RAISE EXCEPTION 'No se puede cambiar la identidad de un cierre mensual.';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_proteger_cierre_mensual
+BEFORE INSERT OR UPDATE OR DELETE ON cierresMensuales
+FOR EACH ROW EXECUTE FUNCTION fn_proteger_cierre_mensual();
 
 -- Evita que se inserten, modifiquen o eliminen reportes de un mes cerrado.
 CREATE OR REPLACE FUNCTION fn_proteger_reporte_cerrado()
@@ -452,6 +518,11 @@ DECLARE
     v_cierre_id INT;
     v_cerrado   BOOLEAN;
 BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        IF NEW.cierreMensualId <> OLD.cierreMensualId THEN
+            RAISE EXCEPTION 'No se puede trasladar una línea a otro cierre mensual.';
+        END IF;
+    END IF;
     IF TG_OP = 'DELETE' THEN
         v_cierre_id := OLD.cierreMensualId;
     ELSE

@@ -40,7 +40,7 @@ class Notificador(Protocol):
 
 
 class CatalogoTarifas(Protocol):
-    """Consulta las tarifas y recargos vigentes en una fecha dada."""
+    """Combina la tarifa de categoría y el porcentaje global vigentes en una fecha dada."""
 
     def vigente_en(
         self, categoria: CategoriaAsistente, momento: datetime
@@ -48,9 +48,13 @@ class CatalogoTarifas(Protocol):
 
 
 class RepositorioMarcas(Protocol):
-    """Acceso a las marcas reales de entrada y salida de los asistentes."""
+    """Devuelve marcas que intersectan [inicio, fin), con su inicio de turno programado.
 
-    def por_mes(self, anno: int, mes: int) -> list[MarcaAsistencia]: ...
+    El adaptador real debe rechazar datos incompletos o inconsistentes relevantes
+    con CierreInvalido; nunca omitir silenciosamente una marca sin salida.
+    """
+
+    def en_rango(self, inicio: datetime, fin: datetime) -> list[MarcaAsistencia]: ...
 
 
 class RepositorioAsistentesLiquidacion(Protocol):

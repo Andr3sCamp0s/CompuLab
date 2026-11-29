@@ -6,6 +6,7 @@ from datetime import datetime, date
 from compulab.dominio.asistentes import Asistente
 from compulab.dominio.horarios import Turno
 
+from compulab.dominio.errores import MarcaInvalida
 from compulab.dominio.liquidacion import (
     AsistenteLiquidacion,
     CategoriaAsistente,
@@ -39,12 +40,21 @@ class NotificadorEspia:
 
 
 class CatalogoTarifasEnMemoria:
-    """Devuelve la tarifa más reciente cuya vigencia sea <= momento solicitado."""
+    """Combina la tarifa de categoría y el porcentaje global vigentes en el mes."""
 
     def __init__(self, tarifas: list[TarifaVigente] | None = None) -> None:
-        self._tarifas: list[TarifaVigente] = list(tarifas or [])
+        self._tarifas: list[TarifaVigente] = []
+        for tarifa in tarifas or []:
+            self.agregar(tarifa)
 
     def agregar(self, tarifa: TarifaVigente) -> None:
+        for existente in self._tarifas:
+            if existente.vigente_desde != tarifa.vigente_desde:
+                continue
+            if existente.categoria == tarifa.categoria:
+                raise MarcaInvalida("Ya existe una tarifa de la categoría para ese mes.")
+            if existente.porcentaje_recargo != tarifa.porcentaje_recargo:
+                raise MarcaInvalida("El porcentaje de recargo es global, no depende de la categoría.")
         self._tarifas.append(tarifa)
 
     def vigente_en(
@@ -57,11 +67,17 @@ class CatalogoTarifasEnMemoria:
         ]
         if not candidatas:
             return None
-        return max(candidatas, key=lambda t: t.vigente_desde)
+        base = max(candidatas, key=lambda t: t.vigente_desde)
+        recargo = max(
+            (t for t in self._tarifas if t.vigente_desde <= momento),
+            key=lambda t: t.vigente_desde,
+        )
+        return TarifaVigente(categoria, base.tarifa_hora, recargo.porcentaje_recargo,
+                             max(base.vigente_desde, recargo.vigente_desde))
 
 
 class RepositorioMarcasEnMemoria:
-    """Almacena marcas de asistencia en memoria filtrables por año y mes."""
+    """Almacena marcas de asistencia completas que se traslapan con un rango."""
 
     def __init__(self, marcas: list[MarcaAsistencia] | None = None) -> None:
         self._marcas: list[MarcaAsistencia] = list(marcas or [])
@@ -69,12 +85,8 @@ class RepositorioMarcasEnMemoria:
     def agregar(self, marca: MarcaAsistencia) -> None:
         self._marcas.append(marca)
 
-    def por_mes(self, anno: int, mes: int) -> list[MarcaAsistencia]:
-        return [
-            m
-            for m in self._marcas
-            if m.entrada.year == anno and m.entrada.month == mes
-        ]
+    def en_rango(self, inicio: datetime, fin: datetime) -> list[MarcaAsistencia]:
+        return [m for m in self._marcas if m.entrada < fin and m.salida > inicio]
 
 
 class RepositorioAsistentesLiquidacionEnMemoria:
@@ -104,6 +116,7 @@ class RepositorioCierresEnMemoria:
 
     def total_guardados(self) -> int:
         return len(self._cierres)
+
 
 class RepositorioAsistentesDoble:
     """Repositorio en memoria para pruebas de asistentes."""

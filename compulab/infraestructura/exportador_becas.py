@@ -4,12 +4,23 @@ from __future__ import annotations
 
 import csv
 import io
+from decimal import Decimal, ROUND_HALF_UP
 
 from compulab.dominio.liquidacion import LineaPago
 
 
+def _texto_seguro(valor: str) -> str:
+    if valor.lstrip().startswith(("=", "+", "-", "@")) or valor.startswith(("\t", "\r", "\n")):
+        return "'" + valor
+    return valor
+
+
+def _numero(valor: Decimal) -> str:
+    return format(valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), ".2f")
+
+
 class ExportadorBecasCSV:
-    """Capa anticorrupción que formatea el cierre al CSV aceptado por Becas/Planilla."""
+    """Capa anticorrupción que formatea el cierre según el contrato CSV propuesto para Becas/Planilla."""
 
     ENCABEZADO = (
         "periodo",
@@ -27,23 +38,29 @@ class ExportadorBecasCSV:
     def generar_archivo(
         self, anno: int, mes: int, lineas: tuple[LineaPago, ...]
     ) -> str:
-        buffer = io.StringIO()
-        escritor = csv.writer(buffer, lineterminator="\n")
-        escritor.writerow(self.ENCABEZADO)
+        filas: list[str] = []
+        def agregar_fila(campos: tuple[str, ...]) -> None:
+            # CRLF para que csv.writer también escape CR dentro de los campos;
+            # solo se normaliza el terminador de cada registro a LF.
+            buffer = io.StringIO(newline="")
+            csv.writer(buffer, lineterminator="\r\n").writerow(campos)
+            filas.append(buffer.getvalue().removesuffix("\r\n") + "\n")
+
+        agregar_fila(self.ENCABEZADO)
         periodo = f"{anno}-{mes:02d}"
-        for linea in lineas:
-            escritor.writerow(
+        for linea in sorted(lineas, key=lambda l: (l.carne, l.id_asistente)):
+            agregar_fila(
                 (
                     periodo,
-                    linea.carne,
-                    linea.nombre,
+                    _texto_seguro(linea.carne),
+                    _texto_seguro(linea.nombre),
                     linea.categoria.value,
-                    f"{linea.horas_regulares:.2f}",
-                    f"{linea.horas_con_recargo:.2f}",
-                    f"{linea.horas_sobre_tope_sin_pago:.2f}",
-                    f"{linea.tarifa_aplicada:.2f}",
-                    f"{linea.porcentaje_recargo:.2f}",
-                    f"{linea.monto_total:.2f}",
+                    _numero(linea.horas_regulares),
+                    _numero(linea.horas_con_recargo),
+                    _numero(linea.horas_sobre_tope_sin_pago),
+                    _numero(linea.tarifa_aplicada),
+                    _numero(linea.porcentaje_recargo * 100),
+                    _numero(linea.monto_total),
                 )
             )
-        return buffer.getvalue()
+        return "".join(filas)

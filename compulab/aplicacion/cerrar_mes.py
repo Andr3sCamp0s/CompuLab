@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime, date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from compulab.dominio.errores import (
@@ -18,6 +18,10 @@ from compulab.dominio.liquidacion import (
     LineaPago,
     MarcaAsistencia,
     PoliticaRecargo,
+    ZONA_CR,
+    inicio_semana_domingo,
+    segundos_entre,
+    SEGUNDOS_POR_HORA,
 )
 from compulab.dominio.puertos import (
     CatalogoTarifas,
@@ -57,10 +61,13 @@ class CerrarMes:
 
     def ejecutar(self, anno: int, mes: int) -> CierreMensual:
         """Consolida horas reales del mes, calcula pagos y genera el archivo para Becas."""
-        if anno < 2000 or not (1 <= mes <= 12):
+        if not (2000 <= anno <= 9998) or not (1 <= mes <= 12):
             raise CierreInvalido(f"Periodo inválido: {anno}-{mes:02d}.")
 
         ahora = self._reloj.ahora()
+        if ahora.tzinfo is None or ahora.utcoffset() is None:
+            raise CierreInvalido("El reloj institucional debe incluir zona horaria.")
+        ahora = ahora.astimezone(ZONA_CR)
         # paso 1: verificar que el periodo solicitado ya concluyó
         if (ahora.year, ahora.month) <= (anno, mes):  # ext 1a
             raise PeriodoNoFinalizado(
@@ -76,38 +83,50 @@ class CerrarMes:
         asistentes_por_id = {
             a.id_asistente: a for a in self._asistentes.listar_para_liquidacion()
         }
-        marcas_mes = self._marcas.por_mes(anno, mes)
+        inicio_mes = datetime(anno, mes, 1, tzinfo=ZONA_CR)
+        fin_mes = datetime(anno + (mes == 12), mes % 12 + 1, 1, tzinfo=ZONA_CR)
+        inicio_calculo = datetime.combine(inicio_semana_domingo(inicio_mes.date()), inicio_mes.time(), tzinfo=ZONA_CR)
+        marcas_mes = self._marcas.en_rango(inicio_calculo, fin_mes)
         marcas_por_asistente: dict[str, list[MarcaAsistencia]] = defaultdict(list)
         for marca in marcas_mes:
+            if marca.salida > ahora:
+                raise CierreInvalido("Una marca tiene salida posterior al reloj institucional.")
             marcas_por_asistente[marca.id_asistente].append(marca)
 
-        fecha_referencia = datetime(anno, mes, 1, tzinfo=ahora.tzinfo)
+        fecha_referencia = inicio_mes
         lineas: list[LineaPago] = []
+        recargo_global: Decimal | None = None
 
         # paso 4: consolidar horas por semana, aplicar tope semanal, recargos y tarifa vigente
         for id_asistente in sorted(marcas_por_asistente.keys()):
             asistente = asistentes_por_id.get(id_asistente)
-            if asistente is None:
+            if not any(m.entrada < fin_mes and m.salida > inicio_mes for m in marcas_por_asistente[id_asistente]):
                 continue
+            if asistente is None:
+                raise CierreInvalido(f"Asistente inexistente: {id_asistente}.")
             tarifa = self._tarifas.vigente_en(asistente.categoria, fecha_referencia)
             if tarifa is None:  # ext 3a
                 raise TarifaNoEncontrada(
                     f"No hay tarifa vigente para {asistente.categoria.value} en {anno}-{mes:02d}."
                 )
 
-            horas_reg, horas_rec, horas_exceso = self._clasificar_horas_mes(
-                asistente, marcas_por_asistente[id_asistente]
+            if recargo_global is not None and tarifa.porcentaje_recargo != recargo_global:
+                raise CierreInvalido("Las categorías tienen porcentajes de recargo incompatibles.")
+            recargo_global = tarifa.porcentaje_recargo
+
+            seg_reg, seg_rec, seg_exceso = self._clasificar_horas_mes(
+                asistente, marcas_por_asistente[id_asistente], inicio_calculo, inicio_mes, fin_mes
             )
-            monto = tarifa.calcular_monto(horas_reg, horas_rec)
+            monto = tarifa.calcular_monto_desde_segundos(seg_reg, seg_rec)
             lineas.append(
                 LineaPago(
                     id_asistente=asistente.id_asistente,
                     carne=asistente.carne,
                     nombre=asistente.nombre,
                     categoria=asistente.categoria,
-                    horas_regulares=horas_reg,
-                    horas_con_recargo=horas_rec,
-                    horas_sobre_tope_sin_pago=horas_exceso,
+                    horas_regulares=seg_reg / SEGUNDOS_POR_HORA,
+                    horas_con_recargo=seg_rec / SEGUNDOS_POR_HORA,
+                    horas_sobre_tope_sin_pago=seg_exceso / SEGUNDOS_POR_HORA,
                     tarifa_aplicada=tarifa.tarifa_hora,
                     porcentaje_recargo=tarifa.porcentaje_recargo,
                     monto_total=monto,
@@ -137,7 +156,7 @@ class CerrarMes:
                 asunto=f"Horas sobre tope semanal en cierre {anno}-{mes:02d}",
                 mensaje=(
                     f"El asistente {linea.nombre} ({linea.carne}) registró "
-                    f"{linea.horas_sobre_tope_sin_pago} horas por encima de su tope semanal; "
+                    f"{linea.horas_sobre_tope_sin_pago:.2f} horas por encima de su tope semanal; "
                     f"quedaron registradas sin pago."
                 ),
             )
@@ -148,32 +167,35 @@ class CerrarMes:
         self,
         asistente: AsistenteLiquidacion,
         marcas: list[MarcaAsistencia],
+        inicio_calculo: datetime,
+        inicio_mes: datetime,
+        fin_mes: datetime,
     ) -> tuple[Decimal, Decimal, Decimal]:
-        """Separa horas regulares, con recargo y exceso no pagado respetando el tope semanal."""
-        por_semana: dict[date, list[MarcaAsistencia]] = defaultdict(list)
-
-        for marca in marcas:
-            por_semana[marca.inicio_semana()].append(marca)
-
-        horas_regulares = CERO
-        horas_con_recargo = CERO
-        horas_sobre_tope = CERO
-
-        for semana in sorted(por_semana.keys()):
-            acumulado_semana = CERO
-            marcas_ordenadas = sorted(por_semana[semana], key=lambda m: m.entrada)
-            for marca in marcas_ordenadas:
-                duracion = marca.duracion_horas()
-                disponible = max(CERO, asistente.tope_semanal_horas - acumulado_semana)
-                pagables = min(duracion, disponible)
-                exceso = duracion - pagables
-
-                if marca.es_con_recargo(self._politica_recargo):
-                    horas_con_recargo += pagables
-                else:
-                    horas_regulares += pagables
-
-                horas_sobre_tope += exceso
-                acumulado_semana += duracion
-
-        return horas_regulares, horas_con_recargo, horas_sobre_tope
+        """Consume el tope cronológicamente, incluyendo la parte previa al mes."""
+        acumulado: dict[date, Decimal] = defaultdict(lambda: CERO)
+        regulares = recargo = exceso = CERO
+        salida_previa = None
+        for marca in sorted(marcas, key=lambda m: (m.entrada, m.id_marca)):
+            cursor = max(marca.entrada, inicio_calculo)
+            fin = min(marca.salida, fin_mes)
+            if cursor >= fin:
+                continue
+            if salida_previa is not None and cursor < salida_previa:
+                raise CierreInvalido("Existen marcas de asistencia traslapadas.")
+            salida_previa = fin
+            while cursor < fin:
+                semana = inicio_semana_domingo(cursor.date())
+                fin_semana = datetime.combine(semana + timedelta(days=7), inicio_mes.time(), tzinfo=ZONA_CR)
+                # Separa también al inicio del mes: lo anterior consume tope pero no se exporta.
+                limite = min(fin, fin_semana, inicio_mes if cursor < inicio_mes else fin_mes)
+                duracion = segundos_entre(cursor, limite)
+                pagables = min(duracion, max(CERO, asistente.tope_semanal_horas * SEGUNDOS_POR_HORA - acumulado[semana]))
+                acumulado[semana] += duracion
+                if cursor >= inicio_mes:
+                    if marca.es_con_recargo(self._politica_recargo):
+                        recargo += pagables
+                    else:
+                        regulares += pagables
+                    exceso += duracion - pagables
+                cursor = limite
+        return regulares, recargo, exceso
