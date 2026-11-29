@@ -9,6 +9,9 @@ class ErrorDeDominio(Exception):
 
 # --- Errores de Horarios / Asignar Turno (CU-1) ---
 
+class AsistenteInvalido(ErrorDeDominio):
+    """Los datos o el estado del asistente incumplen una regla del dominio."""
+
 
 class AsistenteInactivo(ErrorDeDominio):
     """El asistente renunció o fue dado de baja y no puede recibir turnos nuevos."""

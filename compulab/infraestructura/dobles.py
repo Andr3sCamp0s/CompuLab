@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, date
+from compulab.dominio.asistentes import Asistente
+from compulab.dominio.horarios import Turno
 
 from compulab.dominio.liquidacion import (
     AsistenteLiquidacion,
@@ -102,3 +104,84 @@ class RepositorioCierresEnMemoria:
 
     def total_guardados(self) -> int:
         return len(self._cierres)
+
+class RepositorioAsistentesDoble:
+    """Repositorio en memoria para pruebas de asistentes."""
+
+    def __init__(self, asistentes: list[Asistente] | None = None):
+        self._asistentes = {
+            asistente.id_asistente: asistente
+            for asistente in (asistentes or [])
+        }
+
+    def por_id(self, id_asistente: str) -> Asistente | None:
+        return self._asistentes.get(id_asistente)
+
+    def agregar(self, asistente: Asistente) -> None:
+        self._asistentes[asistente.id_asistente] = asistente
+
+
+class RepositorioTurnosDoble:
+    """Repositorio en memoria para pruebas de turnos."""
+
+    def __init__(self, turnos: list[Turno] | None = None):
+        self._turnos = list(turnos or [])
+        self.turnos_guardados: list[Turno] = []
+        self.ultima_semana_consultada: date | None = None
+
+    def de_asistente_en_semana(
+        self,
+        id_asistente: str,
+        inicio_semana: date,
+    ) -> list[Turno]:
+
+        self.ultima_semana_consultada = inicio_semana
+        fin_semana = date.fromordinal(
+            inicio_semana.toordinal() + 6
+        )
+
+        return [
+            turno
+            for turno in self._turnos
+            if turno.id_asistente == id_asistente
+            and inicio_semana <= turno.inicio.date() <= fin_semana
+        ]
+
+    def de_laboratorio_en_rango(
+        self,
+        id_laboratorio: str,
+        inicio: datetime,
+        fin: datetime,
+    ) -> list[Turno]:
+
+        return [
+            turno
+            for turno in self._turnos
+            if turno.id_laboratorio == id_laboratorio
+            and turno.inicio < fin
+            and inicio < turno.fin
+        ]
+
+    def guardar(self, turno: Turno) -> None:
+        self._turnos.append(turno)
+        self.turnos_guardados.append(turno)
+
+    def agregar(self, turno: Turno) -> None:
+        self._turnos.append(turno)
+
+
+class AutorizadorLaboratoriosDoble:
+    """Simula la autorización de coordinadores sobre laboratorios."""
+
+    def __init__(self, autorizado: bool = True):
+        self._autorizado = autorizado
+
+    def puede_administrar_laboratorio(
+        self,
+        id_coordinador: str,
+        id_laboratorio: str,
+    ) -> bool:
+        return self._autorizado
+
+    def cambiar_autorizacion(self, autorizado: bool) -> None:
+        self._autorizado = autorizado

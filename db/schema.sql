@@ -251,6 +251,7 @@ CREATE TABLE turnos (
     asistenteId          INT,
     disponible           BOOLEAN NOT NULL DEFAULT FALSE,
     reasignar            BOOLEAN NOT NULL DEFAULT FALSE,
+    aceptadoFueraDisponibilidad BOOLEAN NOT NULL DEFAULT FALSE,
     activo               BOOLEAN NOT NULL DEFAULT TRUE,
 
     CONSTRAINT fk_turnos_laboratorio

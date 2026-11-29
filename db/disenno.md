@@ -47,6 +47,7 @@
 - asistenteId int FK 
 - disponible boolean not null default false
 - reasignar boolean not null default false
+- aceptadoFueraDisponibilidad boolean not null default false
 - activo boolean not null default true
 
 ### cambiosDeTurno
