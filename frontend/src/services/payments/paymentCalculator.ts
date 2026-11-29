@@ -1,3 +1,4 @@
+import { PAYMENT_RULES } from '../../domain/payments'
 import type { DemoState } from '../../domain/state'
 import type { Assistant } from '../../domain/assistants'
 import type { Shift } from '../../domain/schedules'
@@ -541,9 +542,9 @@ export function calculateMonthlyPayment(
       rate.hourlyRate < 0 ||
       !Number.isFinite(policy.percentage) ||
       policy.percentage < 0 ||
-      !/^([01]\d|2[0-3]):[0-5]\d$/.test(
-        policy.nightStartTime
-      )
+      policy.percentage > 100 ||
+      policy.nightStartTime !== PAYMENT_RULES.NIGHT_START_TIME ||
+      policy.appliesOnWeekends !== true
     ) {
       incidents.push({
         code: 'INVALID_PAYMENT_CONFIGURATION',

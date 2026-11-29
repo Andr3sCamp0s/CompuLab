@@ -318,7 +318,7 @@ describe('CU3 - Selectores de liquidación', () => {
 
   // T19
 
-  it('respeta una política sin recargo de fin de semana', () => {
+  it('mantiene el recargo de fin de semana aunque una política inválida intente desactivarlo', () => {
     const policy =
       getApplicableSurchargePolicy(
         state,
@@ -333,7 +333,7 @@ describe('CU3 - Selectores de liquidación', () => {
           appliesOnWeekends: false,
         }
       )
-    ).toBe(false)
+    ).toBe(true)
   })
 
   // T20

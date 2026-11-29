@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PAYMENT_RULES } from '../../domain/payments'
 
 import { Button, Card } from '@heroui/react'
 
@@ -165,16 +166,6 @@ export default function PoliciesPage({
       String(currentPolicy?.percentage ?? 25)
     )
 
-  const [nightStartTime, setNightStartTime] =
-    useState(
-      currentPolicy?.nightStartTime ?? '18:00'
-    )
-
-  const [appliesOnWeekends, setAppliesOnWeekends] =
-    useState(
-      currentPolicy?.appliesOnWeekends ?? true
-    )
-
   const [policyDate, setPolicyDate] =
     useState(minimumDate)
 
@@ -277,8 +268,8 @@ export default function PoliciesPage({
         `POLICY-${crypto.randomUUID()}`,
 
       percentage: Number(percentage),
-      nightStartTime,
-      appliesOnWeekends,
+      nightStartTime: PAYMENT_RULES.NIGHT_START_TIME,
+      appliesOnWeekends: true,
       validFrom: policyDate,
     }
 
@@ -383,15 +374,8 @@ export default function PoliciesPage({
 
         <StatCard
           label="Inicio del recargo nocturno"
-          value={
-            currentPolicy?.nightStartTime ??
-            'Sin configurar'
-          }
-          description={
-            currentPolicy?.appliesOnWeekends
-              ? 'Incluye fines de semana'
-              : 'Sin recargo especial de fin de semana'
-          }
+          value={PAYMENT_RULES.NIGHT_START_TIME}
+          description="Incluye sábados y domingos"
           icon={Clock3}
         />
 
@@ -658,53 +642,16 @@ export default function PoliciesPage({
 
               </label>
 
-              <label className="block space-y-2">
-
-                <span className="text-sm font-medium">
-                  Inicio del recargo nocturno
-                </span>
-
-                <input
-                  type="time"
-                  required
-                  value={nightStartTime}
-                  onChange={(event) =>
-                    setNightStartTime(
-                      event.target.value
-                    )
-                  }
-                  className={inputClassName}
-                />
-
-              </label>
-
-              <label className="flex items-start gap-3 rounded-xl border border-border bg-background p-3">
-
-                <input
-                  type="checkbox"
-                  checked={appliesOnWeekends}
-                  onChange={(event) =>
-                    setAppliesOnWeekends(
-                      event.target.checked
-                    )
-                  }
-                  className="mt-1 size-4 accent-accent"
-                />
-
-                <div>
-
-                  <span className="text-sm font-medium">
-                    Aplicar recargo los fines de semana
-                  </span>
-
-                  <p className="mt-1 text-xs text-muted">
-                    Incluye turnos que comienzan
-                    los sábados o domingos.
-                  </p>
-
-                </div>
-
-              </label>
+              <div className="rounded-xl border border-border bg-background p-4">
+                <p className="text-sm font-semibold">Condiciones obligatorias</p>
+                <p className="mt-2 text-sm text-muted">
+                  Turnos que empiezan a las {PAYMENT_RULES.NIGHT_START_TIME} o después,
+                  y todos los turnos de sábado y domingo.
+                </p>
+                <p className="mt-2 text-xs text-muted">
+                  Estas condiciones no son editables.
+                </p>
+              </div>
 
               <label className="block space-y-2">
 

@@ -1,3 +1,4 @@
+import { PAYMENT_RULES } from '../../domain/payments'
 import type { DemoState } from '../../domain/state'
 import type { Role } from '../../domain/roles'
 import type { AssistantCategory } from '../../domain/assistants'
@@ -39,6 +40,7 @@ export type PolicyErrorCode =
   | 'INVALID_RATE'
   | 'INVALID_PERCENTAGE'
   | 'INVALID_NIGHT_START'
+  | 'WEEKEND_SURCHARGE_REQUIRED'
   | 'INVALID_EFFECTIVE_DATE'
   | 'RETROACTIVE_CONFIGURATION'
   | 'DUPLICATE_CONFIGURATION'
@@ -275,14 +277,17 @@ export function registerSurchargePolicy(
     )
   }
 
-  if (
-    !/^([01]\d|2[0-3]):[0-5]\d$/.test(
-      input.nightStartTime
-    )
-  ) {
+  if (input.nightStartTime !== PAYMENT_RULES.NIGHT_START_TIME) {
     return failure(
       'INVALID_NIGHT_START',
-      'La hora de inicio del recargo no es válida.'
+      'El recargo nocturno debe iniciar a las 18:00.'
+    )
+  }
+
+  if (input.appliesOnWeekends !== true) {
+    return failure(
+      'WEEKEND_SURCHARGE_REQUIRED',
+      'El recargo de sábado y domingo es obligatorio.'
     )
   }
 
@@ -317,10 +322,9 @@ export function registerSurchargePolicy(
     percentage:
       Math.round(input.percentage * 100) / 100,
 
-    nightStartTime: input.nightStartTime,
+    nightStartTime: PAYMENT_RULES.NIGHT_START_TIME,
 
-    appliesOnWeekends:
-      input.appliesOnWeekends,
+    appliesOnWeekends: true,
 
     validFrom: input.validFrom,
   }

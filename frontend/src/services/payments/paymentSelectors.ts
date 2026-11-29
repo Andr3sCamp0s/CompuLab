@@ -1,3 +1,4 @@
+import { PAYMENT_RULES } from '../../domain/payments'
 import type { DemoState } from '../../domain/state'
 
 import type {
@@ -190,7 +191,7 @@ export function getApplicableSurchargePolicy(
 
 export function shiftQualifiesForSurcharge(
   shiftStartAt: string,
-  policy: SurchargePolicy
+  _policy: SurchargePolicy
 ): boolean {
   const day = getDayOfWeek(
     shiftStartAt
@@ -201,14 +202,13 @@ export function shiftQualifiesForSurcharge(
   )
 
   const nightStartsAt = timeToMinutes(
-    policy.nightStartTime
+    PAYMENT_RULES.NIGHT_START_TIME
   )
 
   const isNightShift =
     startsAt >= nightStartsAt
 
   const isWeekendShift =
-    policy.appliesOnWeekends &&
     (
       day === 'SATURDAY' ||
       day === 'SUNDAY'

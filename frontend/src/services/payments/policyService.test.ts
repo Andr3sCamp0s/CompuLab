@@ -400,6 +400,20 @@ describe('Configuración de tarifas y políticas', () => {
     })
   })
 
+  it('rechaza una hora nocturna válida pero distinta de las 18:00', () => {
+    expect(registerSurchargePolicy(state, policyInput({
+      nightStartTime: '19:00',
+    }))).toMatchObject({ ok: false, error: { code: 'INVALID_NIGHT_START' } })
+  })
+
+  it('impide desactivar el recargo de fin de semana', () => {
+    const original = structuredClone(state)
+    expect(registerSurchargePolicy(state, policyInput({
+      appliesOnWeekends: false,
+    }))).toMatchObject({ ok: false, error: { code: 'WEEKEND_SURCHARGE_REQUIRED' } })
+    expect(state).toEqual(original)
+  })
+
   // T16
 
   it('impide registrar dos políticas con la misma vigencia', () => {

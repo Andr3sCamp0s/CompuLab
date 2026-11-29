@@ -815,4 +815,22 @@ describe('CU3 - Cálculo de liquidaciones', () => {
 
     expect(state).toEqual(originalState)
   })
+  it('detecta una política que altera el horario nocturno obligatorio', () => {
+    state.surchargePolicies = state.surchargePolicies.map(policy => ({
+      ...policy, nightStartTime: '19:00',
+    }))
+    expect(calculateMonthlyPayment(state, 2026, 10).incidents).toContainEqual(
+      expect.objectContaining({ code: 'INVALID_PAYMENT_CONFIGURATION' })
+    )
+  })
+
+  it('detecta una política que desactiva el recargo de fin de semana', () => {
+    state.surchargePolicies = state.surchargePolicies.map(policy => ({
+      ...policy, appliesOnWeekends: false,
+    }))
+    expect(calculateMonthlyPayment(state, 2026, 10).incidents).toContainEqual(
+      expect.objectContaining({ code: 'INVALID_PAYMENT_CONFIGURATION' })
+    )
+  })
+
 })
