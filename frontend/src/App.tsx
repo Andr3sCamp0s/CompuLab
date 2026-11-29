@@ -7,26 +7,34 @@ import type { Role } from './domain/roles'
 import { profiles } from './mocks/profiles'
 import { navigation } from './config/navigation'
 
-import PageHeader from './components/common/PageHeader'
+// Support coordination
 
 import SupportDashboard from './pages/support/SupportDashboard'
 import PaymentsPage from './pages/support/PaymentsPage'
 import PoliciesPage from './pages/support/PoliciesPage'
 import RecruitmentPage from './pages/support/RecruitmentPage'
 
+// Schedules
+
 import SchedulesPage from './pages/schedules/SchedulesPage'
 import ShiftRequestsPage from './pages/schedules/ShiftRequestsPage'
 
+// Student
+
+import StudentDashboard from './pages/student/StudentDashboard'
 import ReserveMachinePage from './pages/student/ReserveMachinePage'
 import MyReservationsPage from './pages/student/MyReservationsPage'
 import ApplicationsPage from './pages/student/ApplicationsPage'
+
+// Assistant
 
 import AttendancePage from './pages/assistant/AttendancePage'
 import MyShiftsPage from './pages/assistant/MyShiftsPage'
 import ShiftOffersPage from './pages/assistant/ShiftOffersPage'
 
-import MachinesPage from './pages/machines/MachinesPage'
+// Laboratories and equipment
 
+import MachinesPage from './pages/machines/MachinesPage'
 import LaboratoriesPage from './pages/laboratories/LaboratoriesPage'
 import IncidentsPage from './pages/laboratories/IncidentsPage'
 
@@ -66,10 +74,37 @@ function App() {
   }
 
   function renderPage() {
+    if (!currentPage) {
+      return (
+        <section
+          role="alert"
+          className="rounded-xl border border-border bg-surface p-6"
+        >
+          <h1 className="font-semibold">
+            Sección no disponible
+          </h1>
+
+          <p className="mt-2 text-sm text-muted">
+            No tenés acceso a la sección seleccionada.
+          </p>
+        </section>
+      )
+    }
+
     switch (activeItem) {
       case 'support-dashboard':
         return (
           <SupportDashboard
+            onNavigate={handleNavigate}
+          />
+        )
+
+      case 'student-home':
+        return (
+          <StudentDashboard
+            key={profile.id}
+            role={role}
+            profile={profile}
             onNavigate={handleNavigate}
           />
         )
@@ -213,26 +248,17 @@ function App() {
 
       default:
         return (
-          <section className="space-y-6">
+          <section
+            role="alert"
+            className="rounded-xl border border-border bg-surface p-6"
+          >
+            <h1 className="font-semibold">
+              Sección no encontrada
+            </h1>
 
-            <PageHeader
-              eyebrow={profile.label}
-              title={currentPage?.label ?? 'Inicio'}
-              description={`Hola, ${profile.name.split(' ')[0]}. Bienvenido a CompuLab.`}
-            />
-
-            <div className="rounded-xl border border-border bg-surface p-8">
-
-              <h2 className="font-semibold">
-                {currentPage?.label}
-              </h2>
-
-              <p className="mt-2 text-sm text-muted">
-                Esta sección se encuentra en desarrollo.
-              </p>
-
-            </div>
-
+            <p className="mt-2 text-sm text-muted">
+              Seleccioná una opción válida del menú.
+            </p>
           </section>
         )
     }
@@ -248,9 +274,7 @@ function App() {
       onNavigate={handleNavigate}
       onRoleChange={handleRoleChange}
     >
-
       {renderPage()}
-
     </MainLayout>
   )
 }
