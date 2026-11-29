@@ -10,6 +10,8 @@ import { navigation } from './config/navigation'
 import PageHeader from './components/common/PageHeader'
 
 import SupportDashboard from './pages/support/SupportDashboard'
+import PaymentsPage from './pages/support/PaymentsPage'
+
 import SchedulesPage from './pages/schedules/SchedulesPage'
 
 import ReserveMachinePage from './pages/student/ReserveMachinePage'
@@ -87,6 +89,15 @@ function App() {
             role={role}
             profile={profile}
             onNavigate={handleNavigate}
+          />
+        )
+
+      case 'payments':
+        return (
+          <PaymentsPage
+            key={profile.id}
+            role={role}
+            profile={profile}
           />
         )
 
