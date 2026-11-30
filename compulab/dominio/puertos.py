@@ -104,6 +104,13 @@ class RepositorioTurnos(Protocol):
         fin: datetime,
     ) -> list[Turno]: ...
 
+    def existe_turno_que_cubre(
+        self,
+        id_laboratorio: str,
+        inicio: datetime,
+        fin: datetime,
+    ) -> bool: ...
+
     def guardar(self, turno: Turno) -> None: ...
 
 
@@ -122,10 +129,13 @@ class RepositorioReservas(Protocol):
         self, carne_estudiante: str, inicio_semana: date
     ) -> list[Any]: ...
 
-    def de_maquina_en_rango(
-        self, id_maquina: str, inicio: datetime, fin: datetime
+    def de_maquina_en_intervalo(
+        self,
+        id_maquina: str,
+        inicio: datetime,
+        fin: datetime,
     ) -> list[Any]: ...
-
+    
     def guardar(self, reserva: Any) -> None: ...
 
 class AutorizadorLaboratorios(Protocol):

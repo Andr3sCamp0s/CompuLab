@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, date
 from compulab.dominio.asistentes import Asistente
 from compulab.dominio.horarios import Turno
+from typing import Any
 
 from compulab.dominio.errores import MarcaInvalida
 from compulab.dominio.liquidacion import (
@@ -175,6 +176,19 @@ class RepositorioTurnosDoble:
             and inicio < turno.fin
         ]
 
+    def existe_turno_que_cubre(
+        self,
+        id_laboratorio: str,
+        inicio: datetime,
+        fin: datetime,
+    ) -> bool:
+        return any(
+            turno.id_laboratorio == id_laboratorio
+            and turno.inicio <= inicio
+            and turno.fin >= fin
+            for turno in self._turnos
+        )
+
     def guardar(self, turno: Turno) -> None:
         self._turnos.append(turno)
         self.turnos_guardados.append(turno)
@@ -198,3 +212,92 @@ class AutorizadorLaboratoriosDoble:
 
     def cambiar_autorizacion(self, autorizado: bool) -> None:
         self._autorizado = autorizado
+
+class RepositorioMaquinasDoble:
+    """Repositorio en memoria para pruebas de máquinas."""
+
+    def __init__(self, maquinas: list[Any] | None = None):
+        self._maquinas = {
+            maquina.id_maquina: maquina
+            for maquina in (maquinas or [])
+        }
+
+    def por_id(self, id_maquina: str) -> Any | None:
+        return self._maquinas.get(id_maquina)
+
+    def agregar(self, maquina: Any) -> None:
+        self._maquinas[maquina.id_maquina] = maquina
+
+
+class RepositorioReservasDoble:
+    """Repositorio en memoria para pruebas de reservas."""
+
+    def __init__(
+        self,
+        reservas: list[Any] | None = None,
+        estados_activos: set[int] | None = None,
+    ):
+        self._reservas = list(reservas or [])
+        self._estados_activos = estados_activos or set()
+        self.reservas_guardadas: list[Any] = []
+        self.ultima_semana_consultada: date | None = None
+
+    def activas_de_estudiante(
+        self,
+        carne_estudiante: str,
+    ) -> list[Any]:
+        return [
+            reserva
+            for reserva in self._reservas
+            if reserva.carne_estudiante == carne_estudiante
+            and reserva.esta_activa(self._estados_activos)
+        ]
+
+    def de_maquina_en_intervalo(
+        self,
+        id_maquina: str,
+        inicio: datetime,
+        fin: datetime,
+    ) -> list[Any]:
+        return [
+            reserva
+            for reserva in self._reservas
+            if reserva.id_maquina == id_maquina
+            and reserva.se_traslapa_con_intervalo(inicio, fin)
+        ]
+
+    def de_estudiante_en_semana(
+        self,
+        carne_estudiante: str,
+        inicio_semana: date,
+    ) -> list[Any]:
+        self.ultima_semana_consultada = inicio_semana
+        fin_semana = date.fromordinal(
+            inicio_semana.toordinal() + 6
+        )
+
+        return [
+            reserva
+            for reserva in self._reservas
+            if reserva.carne_estudiante == carne_estudiante
+            and inicio_semana <= reserva.inicio.date() <= fin_semana
+        ]
+
+    def guardar(self, reserva: Any) -> Any:
+        self._reservas.append(reserva)
+        self.reservas_guardadas.append(reserva)
+        return reserva
+
+    def agregar(self, reserva: Any) -> None:
+        self._reservas.append(reserva)
+
+
+class GeneradorIdReservaDoble:
+    """Generador secuencial de identificadores para pruebas."""
+
+    def __init__(self):
+        self._contador = 0
+
+    def generar(self) -> str:
+        self._contador += 1
+        return f"RES-{self._contador:04d}"
