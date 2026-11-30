@@ -7,9 +7,10 @@ se declaran como Protocol para mantener el dominio desacoplado y testeable con d
 from __future__ import annotations
 
 from datetime import datetime, date
-from typing import Any, Protocol
+from typing import Protocol
 from compulab.dominio.asistentes import Asistente
 from compulab.dominio.horarios import Turno
+from compulab.dominio.maquinas import Maquina, Reserva
 
 from compulab.dominio.liquidacion import (
     AsistenteLiquidacion,
@@ -104,29 +105,45 @@ class RepositorioTurnos(Protocol):
         fin: datetime,
     ) -> list[Turno]: ...
 
+    def existe_turno_que_cubre(
+        self,
+        id_laboratorio: str,
+        inicio: datetime,
+        fin: datetime,
+    ) -> bool: ...
+
     def guardar(self, turno: Turno) -> None: ...
 
 
 class RepositorioMaquinas(Protocol):
     """Consulta de máquinas por identificador y estado de servicio."""
 
-    def por_id(self, id_maquina: str) -> Any: ...
+    def por_id(self, id_maquina: str) -> Maquina | None: ...
 
 
 class RepositorioReservas(Protocol):
     """Consulta y persistencia de reservas de máquinas."""
 
-    def activas_de_estudiante(self, carne_estudiante: str) -> list[Any]: ...
+    def activas_de_estudiante(self, carne_estudiante: str) -> list[Reserva]: ...
 
     def de_estudiante_en_semana(
         self, carne_estudiante: str, inicio_semana: date
-    ) -> list[Any]: ...
+    ) -> list[Reserva]: ...
 
-    def de_maquina_en_rango(
-        self, id_maquina: str, inicio: datetime, fin: datetime
-    ) -> list[Any]: ...
+    def de_maquina_en_intervalo(
+        self,
+        id_maquina: str,
+        inicio: datetime,
+        fin: datetime,
+    ) -> list[Reserva]: ...
 
-    def guardar(self, reserva: Any) -> None: ...
+    def guardar(self, reserva: Reserva) -> Reserva: ...
+
+
+class GeneradorIdReserva(Protocol):
+    """Contrato para obtener el identificador de una reserva."""
+
+    def generar(self) -> str: ...
 
 class AutorizadorLaboratorios(Protocol):
     """Verifica los permisos de los coordinadores sobre los laboratorios."""

@@ -32,7 +32,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: ["pytest", "-v"]
+    init: true
+    command: ["sh", "-c", "pytest -v && tail -f /dev/null"]
 
   frontend:
     build:
