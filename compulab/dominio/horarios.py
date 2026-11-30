@@ -36,9 +36,8 @@ class Turno:
         requiere_reasignacion: bool = False,
         aceptado_fuera_disponibilidad: bool = False,
     ) -> None:
-        self._id_turno = _validar_texto(id_turno, "id_turno")
-        self._id_laboratorio = _validar_texto(id_laboratorio, "id_laboratorio")
-        self._aceptado_fuera_disponibilidad = aceptado_fuera_disponibilidad
+        id_turno_limpio = _validar_texto(id_turno, "id_turno")
+        id_lab_limpio = _validar_texto(id_laboratorio, "id_laboratorio")
         _validar_fecha_con_zona(inicio, "inicio")
         _validar_fecha_con_zona(fin, "fin")
 
@@ -54,13 +53,17 @@ class Turno:
         if not isinstance(requiere_reasignacion, bool):
             raise TurnoInvalido("requiere_reasignacion debe ser booleano.")
 
-        self._id_turno = id_turno.strip()
-        self._id_laboratorio = id_laboratorio.strip()
+        if not isinstance(aceptado_fuera_disponibilidad, bool):
+            raise TurnoInvalido("aceptado_fuera_disponibilidad debe ser booleano.")
+
+        self._id_turno = id_turno_limpio
+        self._id_laboratorio = id_lab_limpio
         self._inicio = inicio
         self._fin = fin
         self._id_asistente = id_asistente
         self._disponible = False
         self._requiere_reasignacion = requiere_reasignacion
+        self._aceptado_fuera_disponibilidad = aceptado_fuera_disponibilidad
         self._id_asistente_propuesto: str | None = None
         self._activo = True
 

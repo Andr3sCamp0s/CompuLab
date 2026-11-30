@@ -3,9 +3,8 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
-from typing import Protocol
 
 from compulab.dominio.errores import (
     LaboratorioCerrado,
@@ -16,69 +15,12 @@ from compulab.dominio.errores import (
 )
 from compulab.dominio.horarios import inicio_semana_domingo
 from compulab.dominio.maquinas import Maquina, Reserva
-
-
-class RepositorioMaquinas(Protocol):
-    """Contrato para consultar máquinas."""
-
-    def por_id(self, id_maquina: str) -> Maquina | None:
-        """Obtiene una máquina por su identificador."""
-        ...
-
-
-class RepositorioReservas(Protocol):
-    """Contrato para consultar y guardar reservas."""
-
-    def activas_de_estudiante(
-        self,
-        carne_estudiante: str,
-    ) -> list[Reserva]:
-        """Obtiene las reservas activas de un estudiante."""
-        ...
-
-    def de_maquina_en_intervalo(
-        self,
-        id_maquina: str,
-        inicio: datetime,
-        fin: datetime,
-    ) -> list[Reserva]:
-        """Obtiene las reservas de una máquina en un intervalo."""
-        ...
-
-    def de_estudiante_en_semana(
-        self,
-        carne_estudiante: str,
-        inicio_semana: date,
-    ) -> list[Reserva]:
-        """Obtiene las reservas de un estudiante durante una semana."""
-        ...
-
-    def guardar(self, reserva: Reserva) -> Reserva:
-        """Guarda una reserva y devuelve la reserva registrada."""
-        ...
-
-
-class RepositorioTurnos(Protocol):
-    """Contrato para consultar la cobertura de turnos de un laboratorio."""
-
-    def existe_turno_que_cubre(
-        self,
-        id_laboratorio: str,
-        inicio: datetime,
-        fin: datetime,
-    ) -> bool:
-        """
-        Indica si existe un turno que cubre todo el intervalo solicitado.
-        """
-        ...
-
-
-class GeneradorIdReserva(Protocol):
-    """Contrato para obtener el identificador de una reserva."""
-
-    def generar(self) -> str:
-        """Genera un identificador para la reserva."""
-        ...
+from compulab.dominio.puertos import (
+    GeneradorIdReserva,
+    RepositorioMaquinas,
+    RepositorioReservas,
+    RepositorioTurnos,
+)
 
 
 class ReservarMaquina:
@@ -94,6 +36,7 @@ class ReservarMaquina:
         generador_id: GeneradorIdReserva,
         estado_reserva_programada_id: int,
         estados_reserva_activos: set[int],
+        estados_que_consumen_cuota: set[int] | None = None,
     ) -> None:
 
         if (
@@ -135,6 +78,22 @@ class ReservarMaquina:
         self._estados_reserva_activos = set(
             estados_reserva_activos
         )
+
+        cuota = (
+            set(estados_que_consumen_cuota)
+            if estados_que_consumen_cuota is not None
+            else set(estados_reserva_activos)
+        )
+        if any(
+            isinstance(estado, bool)
+            or not isinstance(estado, int)
+            or estado <= 0
+            for estado in cuota
+        ) or not self._estados_reserva_activos.issubset(cuota):
+            raise ValueError(
+                "Los estados que consumen cuota semanal deben ser enteros positivos e incluir los estados activos."
+            )
+        self._estados_que_consumen_cuota = cuota
 
     def ejecutar(
         self,
@@ -323,7 +282,7 @@ class ReservarMaquina:
         horas_reservadas = Decimal("0")
 
         for reserva in reservas:
-            if reserva.esta_activa(self._estados_reserva_activos):
+            if reserva.esta_activa(self._estados_que_consumen_cuota):
                 horas_reservadas += reserva.duracion_horas
 
         total_horas = (

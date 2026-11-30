@@ -109,13 +109,25 @@ ALTER TABLE disponibilidadPostulacion
         )) WITH &&
     );
 
+CREATE TABLE campus (
+    campusId SERIAL PRIMARY KEY,
+    nombre   VARCHAR(80) NOT NULL,
+    activo   BOOLEAN NOT NULL DEFAULT TRUE,
+
+    CONSTRAINT uq_campus_nombre UNIQUE (nombre),
+    CONSTRAINT ck_campus_nombre CHECK (BTRIM(nombre) <> '')
+);
+
 CREATE TABLE laboratorios (
     laboratorioId   SERIAL PRIMARY KEY,
+    campusId        INT NOT NULL,
     coordinadorId   INT NOT NULL,
     nombre          VARCHAR(100) NOT NULL,
     cantComputadoras INT NOT NULL,
     activo          BOOLEAN NOT NULL DEFAULT TRUE,
 
+    CONSTRAINT fk_laboratorios_campus
+        FOREIGN KEY (campusId) REFERENCES campus(campusId),
     CONSTRAINT fk_laboratorios_coordinador
         FOREIGN KEY (coordinadorId) REFERENCES coordinadores(coordinadorId),
     CONSTRAINT uq_laboratorios_coordinador UNIQUE (coordinadorId),
@@ -141,7 +153,7 @@ CREATE TABLE entrevistas (
     entrevistaId    SERIAL PRIMARY KEY,
     coordinadorId   INT NOT NULL,
     postulacionId   INT NOT NULL,
-    fecha           TIMESTAMP NOT NULL,
+    fecha           TIMESTAMPTZ NOT NULL,
     resultado       VARCHAR(30) NOT NULL,
     comentarios     VARCHAR(255),
 
@@ -217,7 +229,7 @@ CREATE TABLE historialAsistentes (
     movimiento           VARCHAR(20) NOT NULL,
     coordinadorId        INT,
     motivo               VARCHAR(255),
-    fecha                TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fecha                TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_historial_asistente
         FOREIGN KEY (asistenteId) REFERENCES asistentes(asistenteId),
@@ -276,8 +288,8 @@ CREATE TABLE turnos (
     fecha                DATE NOT NULL,
     horaInicio           TIME NOT NULL,
     horaFin              TIME NOT NULL,
-    horaInicioReportada  TIMESTAMP,
-    horaFinReportada     TIMESTAMP,
+    horaInicioReportada  TIMESTAMPTZ,
+    horaFinReportada     TIMESTAMPTZ,
     asistenteId          INT,
     disponible           BOOLEAN NOT NULL DEFAULT FALSE,
     reasignar            BOOLEAN NOT NULL DEFAULT FALSE,
@@ -352,8 +364,8 @@ CREATE TABLE historialComputadoras (
     historialComputadoraId SERIAL PRIMARY KEY,
     computadoraId          INT NOT NULL,
     estado                 BOOLEAN NOT NULL,
-    fechaInicio            TIMESTAMP NOT NULL,
-    fechaFin               TIMESTAMP,
+    fechaInicio            TIMESTAMPTZ NOT NULL,
+    fechaFin               TIMESTAMPTZ,
     usuarioId              INT NOT NULL,
 
     CONSTRAINT fk_historial_computadora
@@ -412,7 +424,12 @@ ALTER TABLE reservas
     )
     WHERE (activa = TRUE);
 
--- Un estudiante no puede tener dos reservas activas simultáneas.
+-- Un estudiante no puede tener más de una reserva activa a la vez.
+CREATE UNIQUE INDEX uq_una_reserva_activa_por_estudiante
+    ON reservas (estudianteId)
+    WHERE (activa = TRUE);
+
+-- Respaldo adicional: evita traslapes entre reservas activas del mismo estudiante.
 ALTER TABLE reservas
     ADD CONSTRAINT ex_reservas_estudiante_sin_traslapes
     EXCLUDE USING gist (
@@ -586,7 +603,7 @@ CREATE TABLE notificaciones (
     notificacionId SERIAL PRIMARY KEY,
     usuarioId      INT NOT NULL,
     mensaje        VARCHAR(255) NOT NULL,
-    fechaCreacion  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fechaCreacion  TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     leida          BOOLEAN NOT NULL DEFAULT FALSE,
 
     CONSTRAINT fk_notificaciones_usuario
@@ -614,16 +631,18 @@ BEGIN
         NEW.fecha - EXTRACT(DOW FROM NEW.fecha)::INT;
 
     SELECT COALESCE(
-               SUM(EXTRACT(EPOCH FROM (horaFin - horaInicio)) / 3600.0),
+               SUM(EXTRACT(EPOCH FROM (r.horaFin - r.horaInicio)) / 3600.0),
                0
            )
       INTO v_horas_existentes
-      FROM reservas
-     WHERE estudianteId = NEW.estudianteId
-       AND activa = TRUE
-       AND fecha >= v_inicio_semana
-       AND fecha < v_inicio_semana + 7
-       AND reservaId <> NEW.reservaId;
+      FROM reservas r
+      JOIN estadosReserva er
+        ON er.estadoReservaId = r.estadoReservaId
+     WHERE r.estudianteId = NEW.estudianteId
+       AND (r.activa = TRUE OR UPPER(er.nombre) = 'FINALIZADA')
+       AND r.fecha >= v_inicio_semana
+       AND r.fecha < v_inicio_semana + 7
+       AND r.reservaId <> NEW.reservaId;
 
     v_horas_nueva :=
         EXTRACT(EPOCH FROM (NEW.horaFin - NEW.horaInicio)) / 3600.0;

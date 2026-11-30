@@ -397,3 +397,33 @@ def test_constructor_rechaza_configuracion_de_estados_invalida(programada, activ
             RepositorioTurnosDoble(), GeneradorIdReservaDoble(),
             programada, activas,
         )
+
+
+def test_flujo_publico_suma_reservas_finalizadas_en_tope_semanal():
+    """Reservas finalizadas de la misma semana no bloquean por activa, pero sí consumen cuota."""
+    FINALIZADA = 4
+    cuota = ESTADOS_ACTIVOS | {FINALIZADA}
+    maquina = Maquina("MAQ-01", "LAB-01")
+    existentes = [
+        crear_reserva(id_reserva="R1", maquina="M1", inicio=fecha(7, dia=29), fin=fecha(9, dia=29), estado=FINALIZADA),
+        crear_reserva(id_reserva="R2", maquina="M2", inicio=fecha(7, dia=30), fin=fecha(9, dia=30), estado=FINALIZADA),
+        crear_reserva(id_reserva="R3", maquina="M3", inicio=fecha(10, dia=30), fin=fecha(11, dia=30), estado=FINALIZADA),
+    ]
+    repo_reservas = RepositorioReservasDoble(existentes)
+    caso = ReservarMaquina(
+        RepositorioMaquinasDoble([maquina]),
+        repo_reservas,
+        RepositorioTurnosDoble(True),
+        GeneradorIdReservaDoble("RES-0099"),
+        estado_reserva_programada_id=PROGRAMADA,
+        estados_reserva_activos=ESTADOS_ACTIVOS,
+        estados_que_consumen_cuota=cuota,
+    )
+
+    # 5h finalizadas + 2h nuevas = 7h > 6h -> debe rechazarse desde ejecutar()
+    with pytest.raises(LimiteHorasSemanalesExcedido):
+        caso.ejecutar("EST-001", "MAQ-01", fecha(14, dia=30), fecha(16, dia=30))
+
+    # 5h finalizadas + 1h nueva = 6h exactas -> debe permitirse
+    creada = caso.ejecutar("EST-001", "MAQ-01", fecha(14, dia=30), fecha(15, dia=30))
+    assert creada.id_reserva == "RES-0099"
