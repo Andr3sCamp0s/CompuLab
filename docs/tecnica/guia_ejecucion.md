@@ -74,19 +74,23 @@ Preparar variables de entorno:
 Copy-Item .env.example .env   # Windows PowerShell (Linux/macOS: cp .env.example .env)
 ```
 
-Validar y levantar PostgreSQL 14 (ejecuta `db/schema.sql` automáticamente) + Backend:
+Validar y levantar los contenedores:
 ```bash
 docker compose config
-docker compose up --build
+docker compose up -d --build                        # PostgreSQL 14 + Backend
+docker compose --profile frontend up -d --build     # PostgreSQL 14 + Backend + Frontend (puerto 5173)
 ```
 
-Levantar también el Frontend HeroUI (puerto `5173`):
+Al iniciar, `compulab-db` ejecuta `db/schema.sql` automáticamente y `compulab-backend` corre `pytest -v` y permanece activo hasta que ejecutes `docker compose down`.
+
+Ver logs o re-ejecutar pruebas dentro del contenedor:
 ```bash
-docker compose --profile frontend up --build
+docker logs compulab-backend
+docker exec compulab-backend pytest -v
 ```
 
 Apagar contenedores:
 ```bash
-docker compose down      # Conserva el volumen de PostgreSQL
-docker compose down -v   # Borra el volumen para reiniciar la BD desde cero
+docker compose --profile frontend down      # Detiene los 3 contenedores conservando datos de PostgreSQL
+docker compose --profile frontend down -v   # Borra también el volumen para reiniciar la BD desde cero
 ```
