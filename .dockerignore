@@ -1,0 +1,12 @@
+# El Dockerfile raiz solo construye el nucleo Python.
+.git
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+*.egg-info
+frontend
+.env
+.env.*
+!.env.example
