@@ -1,0 +1,129 @@
+classDiagram
+direction TB
+
+namespace Dominio {
+    class Asistente
+    class Turno {
+        -id_asistente
+        -id_laboratorio
+        -inicio
+        -fin
+        -aceptado_fuera_disponibilidad
+    }
+
+    class Maquina {
+        -id_maquina
+        -id_laboratorio
+        -en_servicio
+        +verificar_disponibilidad()
+        +sacar_de_servicio()
+        +poner_en_servicio()
+    }
+
+    class Reserva {
+        -id_reserva
+        -carne_estudiante
+        -id_maquina
+        -inicio
+        -fin
+        -estado_reserva_id
+        +duracion_horas()
+        +esta_activa()
+        +se_traslapa_con()
+        +cancelar()
+        +finalizar()
+        +liberar_por_ausencia()
+    }
+
+    class AsistenteLiquidacion
+    class MarcaAsistencia
+    class CategoriaAsistente
+    class TarifaVigente
+    class CierreMensual
+    class LineaPago
+}
+
+namespace Aplicacion {
+    class AsignarTurno {
+        +ejecutar()
+        -validar_datos()
+        -validar_autorizacion()
+        -obtener_asistente_activo()
+        -validar_disponibilidad()
+    }
+
+    class ReservarMaquina {
+        +ejecutar()
+        -validar_datos()
+        -obtener_maquina()
+        -validar_laboratorio_abierto()
+        -validar_maquina_disponible()
+        -validar_reservas_activas_estudiante()
+        -validar_limite_semanal()
+        -crear_reserva()
+    }
+
+    class CerrarMes {
+        +ejecutar()
+    }
+}
+
+namespace Puertos {
+    class RepositorioAsistentes {
+        <<interface>>
+        +por_id()
+    }
+
+    class RepositorioTurnos {
+        <<interface>>
+        +de_asistente_en_semana()
+        +de_laboratorio_en_rango()
+        +guardar()
+    }
+
+    class AutorizadorLaboratorios {
+        <<interface>>
+        +puede_administrar_laboratorio()
+    }
+
+    class RepositorioMaquinas {
+        <<interface>>
+        +por_id()
+    }
+
+    class RepositorioReservas {
+        <<interface>>
+        +activas_de_estudiante()
+        +de_maquina_en_intervalo()
+        +de_estudiante_en_semana()
+        +guardar()
+    }
+
+    class GeneradorIdReserva {
+        <<interface>>
+        +generar()
+    }
+}
+
+Asistente "1" --> "*" Turno : recibe
+AsignarTurno ..> RepositorioAsistentes
+AsignarTurno ..> RepositorioTurnos
+AsignarTurno ..> AutorizadorLaboratorios
+AsignarTurno ..> Turno : crea
+
+Maquina "1" --> "*" Reserva : tiene
+ReservarMaquina ..> RepositorioMaquinas
+ReservarMaquina ..> RepositorioReservas
+ReservarMaquina ..> RepositorioTurnos : verifica cobertura
+ReservarMaquina ..> GeneradorIdReserva
+ReservarMaquina ..> Maquina : consulta
+ReservarMaquina ..> Reserva : crea
+
+AsistenteLiquidacion "1" --> "*" MarcaAsistencia
+AsistenteLiquidacion "*" --> "1" CategoriaAsistente
+CategoriaAsistente "1" --> "*" TarifaVigente
+CierreMensual "1" --> "*" LineaPago
+LineaPago "*" --> "1" AsistenteLiquidacion
+CerrarMes ..> MarcaAsistencia
+CerrarMes ..> TarifaVigente
+CerrarMes ..> CierreMensual

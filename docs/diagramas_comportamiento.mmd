@@ -1,0 +1,152 @@
+sequenceDiagram
+    actor Coordinador
+    participant AT as AsignarTurno
+    participant AU as AutorizadorLaboratorios
+    participant RA as RepositorioAsistentes
+    participant RT as RepositorioTurnos
+    participant A as Asistente
+    participant T as Turno
+
+    Coordinador->>AT: ejecutar(id_coordinador, id_laboratorio, id_asistente, inicio, fin, acepta_fuera_disponibilidad)
+    AT->>AT: Validar datos de entrada
+    AT->>AU: puede_administrar_laboratorio(id_coordinador, id_laboratorio)
+    AU-->>AT: Resultado de autorización
+
+    alt Coordinador no autorizado
+        AT-->>Coordinador: CoordinadorNoAutorizado
+    else Coordinador autorizado
+        AT->>RA: por_id(id_asistente)
+        RA-->>AT: Asistente
+        AT->>A: Verificar que esté activo
+        A-->>AT: Estado del asistente
+
+        alt Asistente inactivo
+            AT-->>Coordinador: AsistenteInactivo
+        else Asistente activo
+            AT->>A: Verificar disponibilidad para el horario
+            A-->>AT: Resultado de disponibilidad
+
+            alt Fuera de disponibilidad sin aceptación
+                AT-->>Coordinador: BloqueFueraDeDisponibilidad
+            else Disponibilidad válida o aceptada
+                AT->>RT: Consultar turnos del asistente en la semana
+                RT-->>AT: Turnos existentes
+                AT->>AT: Comprobar traslapes y tope semanal
+
+                alt Existe traslape o se supera el tope
+                    AT-->>Coordinador: TraslapeDeTurno o TopeSemanalExcedido
+                else Validaciones superadas
+                    AT->>T: Crear turno
+                    T-->>AT: Turno válido
+                    AT->>RT: guardar(turno)
+                    RT-->>AT: Confirmación
+                    AT-->>Coordinador: Turno asignado
+                end
+            end
+        end
+    end
+
+
+
+sequenceDiagram
+    actor Estudiante
+    participant RM as ReservarMaquina
+    participant RMa as RepositorioMaquinas
+    participant M as Maquina
+    participant RT as RepositorioTurnos
+    participant RRe as RepositorioReservas
+    participant G as GeneradorIdReserva
+
+    Estudiante->>RM: ejecutar(carne_estudiante, id_maquina, inicio, fin)
+    RM->>RM: Validar datos de entrada
+    RM->>RMa: por_id(id_maquina)
+    RMa-->>RM: Máquina
+    RM->>M: verificar_disponibilidad()
+    M-->>RM: Estado de servicio
+
+    alt Máquina fuera de servicio
+        RM-->>Estudiante: MaquinaFueraDeServicio
+    else Máquina disponible
+        RM->>RT: existe_turno_que_cubre(laboratorio, inicio, fin)
+        RT-->>RM: Resultado de cobertura
+
+        alt Laboratorio no está cubierto
+            RM-->>Estudiante: LaboratorioCerrado
+        else Laboratorio cubierto
+            RM->>RRe: de_maquina_en_rango(id_maquina, inicio, fin)
+            RRe-->>RM: Reservas existentes
+            RM->>RM: Validar que no haya traslapes
+
+            alt Máquina ya reservada
+                RM-->>Estudiante: MaquinaYaReservada
+            else Máquina disponible en el intervalo
+                RM->>RRe: activas_de_estudiante(carne_estudiante)
+                RRe-->>RM: Reservas activas del estudiante
+
+                alt Estudiante ya tiene una reserva activa
+                    RM-->>Estudiante: LimiteReservasActivasExcedido
+                else Sin reserva activa
+                    RM->>RRe: de_estudiante_en_semana(carne_estudiante, semana)
+                    RRe-->>RM: Reservas de la semana
+                    RM->>RM: Validar límite semanal de 6 horas
+                    RM->>G: Generar identificador
+                    G-->>RM: id_reserva
+                    RM->>RM: Crear Reserva y validar duración
+                    RM->>RRe: guardar(reserva)
+                    RRe-->>RM: Confirmación
+                    RM-->>Estudiante: Reserva realizada
+                end
+            end
+        end
+    end
+
+
+
+sequenceDiagram
+    actor Coordinador as Coordinación de Soporte
+    participant CM as CerrarMes
+    participant R as Reloj
+    participant RC as RepositorioCierres
+    participant RM as RepositorioMarcas
+    participant RA as RepositorioAsistentesLiquidacion
+    participant CT as CatalogoTarifas
+    participant EB as ExportadorBecas
+
+    Coordinador->>CM: Ejecutar cierre del periodo
+    CM->>R: ahora()
+    R-->>CM: Fecha y hora actual
+    CM->>CM: Validar que el periodo haya finalizado
+
+    alt Periodo no finalizado
+        CM-->>Coordinador: PeriodoNoFinalizado
+    else Periodo finalizado
+        CM->>RC: por_periodo(anno, mes)
+        RC-->>CM: Cierre existente o ninguno
+
+        alt El periodo ya fue cerrado
+            CM-->>Coordinador: Informar que el cierre ya existe
+        else No existe cierre
+            CM->>RM: en_rango(inicio, fin)
+            RM-->>CM: Marcas de asistencia
+            CM->>RA: listar_para_liquidacion()
+            RA-->>CM: Asistentes para liquidación
+
+            loop Por cada asistente
+                CM->>CM: Consolidar horas según marcas de entrada y salida
+                CM->>CT: vigente_en(categoria, momento)
+                CT-->>CM: Tarifa aplicable
+                CM->>CM: Calcular monto y recargos correspondientes
+            end
+
+            alt No se encuentra una tarifa aplicable
+                CM-->>Coordinador: TarifaNoEncontrada
+            else Liquidación calculada
+                CM->>CM: Construir cierre y líneas de liquidación
+                CM->>RC: guardar(cierre)
+                RC-->>CM: Confirmación
+                CM->>EB: generar_archivo(anno, mes, lineas)
+                EB-->>CM: Resultado de generación
+                CM-->>Coordinador: Cierre realizado y archivo generado
+            end
+        end
+    end
