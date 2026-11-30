@@ -1,96 +1,221 @@
-# Guía Técnica de Ejecución · CompuLab
+# Guía técnica de ejecución
 
-Pasos y comandos completos para correr el núcleo en Python, las funciones de aptitud, el entorno de contenedores Linux con PostgreSQL 14 y el prototipo web en HeroUI.
+Esta guía describe los procedimientos para ejecutar el prototipo web, verificar el núcleo de dominio, ejecutar las pruebas automatizadas y levantar el entorno de base de datos.
 
----
-
-## 1. Requisitos previos
-
-- **Python 3.11 o superior** (núcleo ejecutable y pruebas `pytest`).
-- **Git** (control de versiones).
-- **Node.js 20 LTS** (para compilar y probar `frontend/`).
-- **Docker / Docker Compose** *(opcional, para levantar PostgreSQL 14 y contenedores Linux)*.
-
----
-
-## 2. Núcleo en Python y Funciones de Aptitud (sin BD ni Docker)
+## 1. Obtener el proyecto
 
 ```bash
 git clone https://github.com/Andr3sCamp0s/CompuLab.git
 cd CompuLab
 ```
 
-Crear y activar entorno virtual (recomendado):
+## 2. Ejecución mediante Docker (recomendada)
 
-- **Windows (PowerShell):**
-  ```powershell
-  python -m venv .venv
-  .\.venv\Scripts\Activate.ps1
-  ```
-- **Linux / macOS:**
-  ```bash
-  python3 -m venv .venv
-  source .venv/bin/activate
-  ```
+### Requisitos
 
-Instalar dependencias y ejecutar toda la suite (91 pruebas):
-```bash
-pip install -e ".[dev]"
-pytest -v
+- Git.
+- Docker con Docker Compose.
+
+No es necesario instalar Python, Node.js ni PostgreSQL directamente en el equipo, ya que las imágenes de Docker contienen las dependencias necesarias.
+
+### Configuración del entorno
+
+El proyecto dispone de valores predeterminados para sus variables de entorno. Opcionalmente, pueden personalizarse mediante un archivo `.env`.
+
+Windows (PowerShell):
+
+```powershell
+Copy-Item .env.example .env
 ```
 
-Comandos por módulo:
+Linux / macOS:
+
 ```bash
-pytest tests/test_asignar_turno.py -v     # CU-1: Asignar turno
-pytest tests/test_reservar_maquina.py -v  # CU-2: Reservar máquina
-pytest tests/test_cerrar_mes.py -v        # CU-3: Cerrar mes
-pytest tests/fitness/ -v                  # Funciones de aptitud + pruebas negativas
-pytest -q                                 # Salida compacta
+cp .env.example .env
 ```
 
----
+Validar la configuración:
 
-## 3. Frontend Interactivo (React + Vite + HeroUI)
+```bash
+docker compose config
+```
+
+### Ejecutar el frontend
+
+```bash
+docker compose up --build
+```
+
+La aplicación estará disponible en http://localhost:5173, utilizando el puerto predeterminado.
+
+El frontend utiliza datos simulados y funciona de manera independiente del núcleo Python y de PostgreSQL.
+
+### Ejecutar las pruebas del núcleo Python
+
+```bash
+docker compose run --rm --build --no-deps backend pytest -q
+```
+
+Este comando ejecuta las pruebas de los tres casos de uso y las funciones de aptitud arquitectónica sin levantar PostgreSQL.
+
+Para obtener una salida detallada:
+
+```bash
+docker compose run --rm --build --no-deps backend pytest -v
+```
+
+### Ejecutar las pruebas del frontend
+
+```bash
+docker compose run --rm --build frontend npm test
+```
+
+También es posible verificar la compilación y el análisis estático:
+
+```bash
+docker compose run --rm --build frontend npm run build
+docker compose run --rm --build frontend npm run lint
+```
+
+### Levantar todos los servicios
+
+```bash
+docker compose --profile backend up -d --build
+```
+
+Este comando levanta los tres servicios:
+
+| Servicio | Tecnología | Responsabilidad |
+|---|---|---|
+| `frontend` | Node.js 24 | Prototipo web interactivo. |
+| `backend` | Python 3.11 | Ejecución del núcleo y sus pruebas. |
+| `db` | PostgreSQL 14 | Entorno de base de datos. |
+
+PostgreSQL ejecuta los scripts de inicialización del directorio `db/` cuando se crea el volumen de datos por primera vez.
+
+El backend espera a que PostgreSQL esté disponible, ejecuta `pytest -v` y, si las pruebas finalizan correctamente, permanece activo hasta que se detiene el entorno.
+
+El núcleo Python se ejecuta con un usuario no privilegiado dentro del contenedor.
+
+### Consultar el estado de los servicios
+
+```bash
+docker compose --profile backend ps
+```
+
+### Consultar registros
+
+```bash
+docker compose logs frontend
+docker compose logs backend
+docker compose logs db
+```
+
+### Repetir las pruebas del backend
+
+Si el contenedor del backend se encuentra activo:
+
+```bash
+docker compose exec backend pytest -v
+```
+
+### Detener los contenedores
+
+```bash
+docker compose --profile backend down
+```
+
+Para eliminar también los volúmenes y reiniciar la base de datos:
+
+```bash
+docker compose --profile backend down -v
+```
+
+**Advertencia:** la opción `-v` elimina los datos persistidos en el volumen de PostgreSQL.
+
+## 3. Ejecución manual del núcleo Python
+
+### Requisitos
+
+- Python 3.11 o superior.
+- Git.
+
+### Crear el entorno virtual
+
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+Linux / macOS:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+### Instalar dependencias
+
+```bash
+python -m pip install -e ".[dev]"
+```
+
+### Ejecutar todas las pruebas
+
+```bash
+python -m pytest -v
+```
+
+### Ejecutar pruebas específicas
+
+| Comando | Alcance |
+|---|---|
+| `python -m pytest tests/test_asignar_turno.py -v` | CU1: Asignar turno. |
+| `python -m pytest tests/test_reservar_maquina.py -v` | CU2: Reservar máquina. |
+| `python -m pytest tests/test_cerrar_mes.py -v` | CU3: Cerrar mes. |
+| `python -m pytest tests/fitness/ -v` | Funciones de aptitud y pruebas negativas. |
+| `python -m pytest -q` | Suite completa con salida compacta. |
+
+Las pruebas del núcleo utilizan dobles en memoria, por lo que no requieren conexiones reales con PostgreSQL ni con servicios institucionales.
+
+## 4. Ejecución manual del frontend
+
+### Requisitos
+
+- Node.js 24 LTS.
+- npm.
+
+### Instalar dependencias y ejecutar
 
 ```bash
 cd frontend
-npm install
-npm run dev       # Servidor local en http://localhost:5173
+npm ci
+npm run dev
 ```
 
-Verificación de tipos, build, linter y pruebas Vitest:
+La aplicación estará disponible en http://localhost:5173.
+
+### Verificar el frontend
+
 ```bash
 npm run build
-npm test
 npm run lint
+npm test
 ```
 
----
+| Comando | Propósito |
+|---|---|
+| `npm run build` | Verificar la compilación y generar la distribución. |
+| `npm run lint` | Realizar el análisis estático del código. |
+| `npm test` | Ejecutar las pruebas automatizadas con Vitest. |
 
-## 4. Contenedores Linux con Docker Compose (PostgreSQL 14 + Backend + Frontend)
+## 5. Consideraciones sobre el alcance
 
-Preparar variables de entorno:
-```powershell
-Copy-Item .env.example .env   # Windows PowerShell (Linux/macOS: cp .env.example .env)
-```
-
-Validar y levantar los contenedores:
-```bash
-docker compose config
-docker compose up -d --build                        # PostgreSQL 14 + Backend
-docker compose --profile frontend up -d --build     # PostgreSQL 14 + Backend + Frontend (puerto 5173)
-```
-
-Al iniciar, `compulab-db` ejecuta `db/schema.sql` automáticamente y `compulab-backend` corre `pytest -v` y permanece activo hasta que ejecutes `docker compose down`.
-
-Ver logs o re-ejecutar pruebas dentro del contenedor:
-```bash
-docker logs compulab-backend
-docker exec compulab-backend pytest -v
-```
-
-Apagar contenedores:
-```bash
-docker compose --profile frontend down      # Detiene los 3 contenedores conservando datos de PostgreSQL
-docker compose --profile frontend down -v   # Borra también el volumen para reiniciar la BD desde cero
-```
+- El frontend es un prototipo interactivo con datos simulados.
+- El núcleo Python implementa los tres casos de uso seleccionados.
+- PostgreSQL contiene el esquema relacional diseñado para el sistema.
+- Las pruebas automatizadas verifican las reglas de negocio y las restricciones arquitectónicas.
+- Las integraciones institucionales corresponden a la arquitectura propuesta.
+- La ejecución del frontend y las pruebas del núcleo no requieren servicios institucionales externos.
