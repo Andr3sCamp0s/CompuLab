@@ -214,25 +214,17 @@ describe('CU3 - Cierre mensual de liquidaciones', () => {
 
   // T09
 
-  it('rechaza el cierre después del primer día autorizado', () => {
-    state.now =
-      '2026-11-02T00:00:00-06:00'
-
-    expectFailure(
-      createInput(),
-      'INVALID_CLOSURE_DATE'
-    )
+  it('permite recuperar un cierre después del primer día', () => {
+    state.now = '2026-11-02T00:00:00-06:00'
+    expect(closeMonth(state, createInput()).ok).toBe(true)
   })
 
-  // T10
+  it('permite recuperar cualquier periodo anterior finalizado', () => {
+    expect(getClosureEligibility(state, 'support-coordinator', 2026, 9).allowed).toBe(true)
+  })
 
-  it('rechaza el cierre de un periodo diferente al mes anterior', () => {
-    expectFailure(
-      createInput({
-        month: 9,
-      }),
-      'INVALID_CLOSURE_DATE'
-    )
+  it('rechaza cerrar el mes actual', () => {
+    expectFailure(createInput({ month: 11 }), 'INVALID_CLOSURE_DATE')
   })
 
   // T11

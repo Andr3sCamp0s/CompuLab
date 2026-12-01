@@ -21,7 +21,6 @@ import type {
 
 import {
   isValidPaymentPeriod,
-  getPreviousPaymentPeriod,
   getMonthlyClosure,
 } from './paymentSelectors'
 
@@ -158,35 +157,13 @@ export function getClosureEligibility(
     }
   }
 
-  // 5. The closure is performed on the first
-  // day of the following month.
-
-  const localDate = getLocalDateKey(
-    state.now
-  )
-
-  const day = Number(
-    localDate.split('-')[2]
-  )
-
-  const previousPeriod =
-    getPreviousPaymentPeriod(
-      state.now
-    )
-
-  const isPreviousMonth =
-    previousPeriod.year === year &&
-    previousPeriod.month === month
-
-  if (
-    day !== 1 ||
-    !isPreviousMonth
-  ) {
+  // Manual recovery is allowed for any completed period.
+  const [currentYear, currentMonth] = getLocalDateKey(state.now).split('-').map(Number)
+  if (year * 12 + month >= currentYear * 12 + currentMonth) {
     return {
       allowed: false,
       code: 'INVALID_CLOSURE_DATE',
-      message:
-        'El cierre debe realizarse el primer día del mes siguiente al periodo liquidado.',
+      message: 'Solo se pueden cerrar periodos mensuales finalizados.',
     }
   }
 
