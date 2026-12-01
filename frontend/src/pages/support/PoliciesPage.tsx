@@ -51,7 +51,6 @@ import type {
 } from '../../services/payments/policyService'
 
 import {
-  addDays,
   getLocalDateKey,
   formatDate,
   formatDateTime,
@@ -126,9 +125,8 @@ export default function PoliciesPage({
   const { state, updateState } = useDemo()
   const notify = useToast()
 
-  const minimumDate = getLocalDateKey(
-    addDays(state.now, 1)
-  )
+  const [currentYear, currentMonth] = getLocalDateKey(state.now).split('-').map(Number)
+  const minimumDate = new Date(Date.UTC(currentYear, currentMonth, 1)).toISOString().slice(0, 10)
 
   const currentRateA = getApplicableRate(
     state,
@@ -507,6 +505,7 @@ export default function PoliciesPage({
                 <input
                   type="number"
                   min="0.01"
+                  max="999999.99"
                   step="0.01"
                   required
                   value={hourlyRate}
@@ -544,8 +543,8 @@ export default function PoliciesPage({
 
               <p className="text-xs leading-relaxed text-muted">
                 La nueva tarifa se aplicará a los
-                turnos que comiencen desde la fecha
-                seleccionada, hasta que entre en
+                periodos mensuales desde la fecha
+                seleccionada (primer día del mes), hasta que entre en
                 vigor otra tarifa de la misma categoría.
               </p>
 
@@ -931,8 +930,7 @@ export default function PoliciesPage({
 
           <p className="text-sm leading-relaxed text-muted">
             Las configuraciones se seleccionan según
-            la fecha de inicio programada de cada
-            turno. Los periodos cerrados conservan
+            el primer día del periodo mensual. El inicio programado del turno determina si aplica recargo. Los periodos cerrados conservan
             sus resultados y su archivo original,
             independientemente de las configuraciones
             registradas posteriormente.

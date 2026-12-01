@@ -239,6 +239,12 @@ describe('Configuración de tarifas y políticas', () => {
     }
   })
 
+  it('rechaza vigencia a mitad del mes y valores fuera del contrato', () => {
+    expect(registerRate(state, rateInput({ validFrom: '2026-12-15' }))).toMatchObject({ ok: false, error: { code: 'INVALID_EFFECTIVE_DATE' } })
+    expect(registerRate(state, rateInput({ hourlyRate: 1000000 }))).toMatchObject({ ok: false, error: { code: 'INVALID_RATE' } })
+    expect(registerRate(state, rateInput({ hourlyRate: 1000.123 }))).toMatchObject({ ok: false, error: { code: 'INVALID_RATE' } })
+  })
+
   // T09
 
   it('rechaza fechas de vigencia inexistentes', () => {

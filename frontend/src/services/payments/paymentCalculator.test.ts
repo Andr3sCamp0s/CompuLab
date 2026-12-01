@@ -374,6 +374,16 @@ describe('CU3 - Cálculo de liquidaciones', () => {
     expect(preview.totalAmount).toBe(2400)
   })
 
+  it('utiliza la tarifa del mes imputado aunque el turno comience el mes anterior', () => {
+    isolateAttendance()
+    state.now = '2026-12-01T00:00:00-06:00'
+    state.rates.push({ id: 'RATE-NOV', category: 'A', hourlyRate: 2000, validFrom: '2026-11-01' })
+    state.surchargePolicies.push({ id: 'POL-NOV', percentage: 50, validFrom: '2026-11-01', nightStartTime: '18:00', appliesOnWeekends: true })
+    addWorkedShift('SHIFT-CROSS', '2026-10-31T23:00:00-06:00', '2026-11-01T01:00:00-06:00')
+    const line = calculateMonthlyPayment(state, 2026, 11).lines[0]
+    expect(line).toMatchObject({ studentId: '2026000002', hourlyRate: 2000, surchargePercentage: 50, surchargeMinutes: 60, totalAmount: 3000 })
+  })
+
   // T15
 
   it('reinicia el límite de horas al comenzar otra semana', () => {

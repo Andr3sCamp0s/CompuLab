@@ -19,6 +19,9 @@ export type PaymentLine = {
   id: string
   assistantId: string
   assistantName: string
+  studentId: string
+  hourlyRate: number
+  surchargePercentage: number
   category: AssistantCategory
   regularMinutes: number
   surchargeMinutes: number

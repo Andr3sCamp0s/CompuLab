@@ -24,6 +24,9 @@ function createPaymentLine(
     assistantName: 'Ana Vargas',
 
     category: 'A',
+    studentId: '2026000002',
+    hourlyRate: 1200,
+    surchargePercentage: 25,
 
     regularMinutes: 720,
     surchargeMinutes: 0,
@@ -76,21 +79,7 @@ describe('CU3 - Exportación de liquidaciones', () => {
 
     const headers = csv.trim().split(',')
 
-    expect(headers).toEqual([
-      'asistente_id',
-      'nombre_asistente',
-      'categoria',
-      'anio',
-      'mes',
-      'minutos_ordinarios',
-      'minutos_con_recargo',
-      'minutos_no_remunerados',
-      'minutos_remunerados',
-      'minutos_trabajados',
-      'monto_ordinario_crc',
-      'monto_con_recargo_crc',
-      'monto_total_crc',
-    ])
+    expect(headers).toEqual('periodo,carne,nombre,categoria,horas_regulares,horas_con_recargo,horas_sobre_tope_sin_pago,tarifa_hora_crc,porcentaje_recargo,monto_pagar_crc'.split(','))
   })
 
   // T04
@@ -105,7 +94,7 @@ describe('CU3 - Exportación de liquidaciones', () => {
     )
 
     expect(csv).toContain(
-      '"AST-001","Ana Vargas","A",2026,10,720.00,0.00,30.00,720.00,750.00,14400.00,0.00,14400.00'
+      '2026-10,2026000002,Ana Vargas,CATEGORIA_1,12.00,0.00,0.50,1200.00,25.00,14400.00'
     )
   })
 
@@ -128,7 +117,7 @@ describe('CU3 - Exportación de liquidaciones', () => {
     )
 
     expect(csv).toContain(
-      '"AST-001","Ana Vargas","A",2026,10,60.00,120.00,30.00,180.00,210.00,1200.00,3000.00,4200.00'
+      '2026-10,2026000002,Ana Vargas,CATEGORIA_1,1.00,2.00,0.50,1200.00,25.00,4200.00'
     )
   })
 
@@ -146,7 +135,7 @@ describe('CU3 - Exportación de liquidaciones', () => {
     )
 
     expect(csv).toContain(
-      '"María Jiménez"'
+      'María Jiménez'
     )
   })
 
@@ -200,31 +189,31 @@ describe('CU3 - Exportación de liquidaciones', () => {
     )
 
     expect(csv).toContain(
-      `"'=1+1"`
+      `'=1+1`
     )
   })
 
   // T10
 
-  it('ordena los registros por identificador de asistente', () => {
+  it('ordena los registros por carné', () => {
     const csv = generatePaymentCSV(
       2026,
       10,
       [
         createPaymentLine({
-          assistantId: 'AST-005',
+          assistantId: 'AST-005', studentId: '2026000005',
         }),
 
         createPaymentLine({
-          assistantId: 'AST-001',
+          assistantId: 'AST-001', studentId: '2026000001',
         }),
       ]
     )
 
     expect(
-      csv.indexOf('"AST-001"')
+      csv.indexOf('2026000001')
     ).toBeLessThan(
-      csv.indexOf('"AST-005"')
+      csv.indexOf('2026000005')
     )
   })
 
@@ -236,7 +225,7 @@ describe('CU3 - Exportación de liquidaciones', () => {
     })
 
     const second = createPaymentLine({
-      assistantId: 'AST-002',
+      assistantId: 'AST-002', studentId: '2026000003',
     })
 
     expect(
@@ -256,7 +245,7 @@ describe('CU3 - Exportación de liquidaciones', () => {
 
   // T12
 
-  it('utiliza saltos de línea CRLF', () => {
+  it('utiliza saltos de línea LF', () => {
     const csv = generatePaymentCSV(
       2026,
       10,
@@ -265,9 +254,9 @@ describe('CU3 - Exportación de liquidaciones', () => {
       ]
     )
 
-    expect(csv).toContain('\r\n')
+    expect(csv).toContain('\n')
 
-    expect(csv.endsWith('\r\n')).toBe(true)
+    expect(csv.endsWith('\n')).toBe(true)
   })
 
   // T13
@@ -296,7 +285,7 @@ describe('CU3 - Exportación de liquidaciones', () => {
     )
 
     expect(
-      csv.trim().split('\r\n')
+      csv.trim().split('\n')
     ).toHaveLength(1)
   })
 
@@ -320,7 +309,7 @@ describe('CU3 - Exportación de liquidaciones', () => {
     )
 
     expect(result.content).toContain(
-      '"AST-001"'
+      '2026000002'
     )
   })
 
@@ -329,7 +318,7 @@ describe('CU3 - Exportación de liquidaciones', () => {
   it('no modifica las líneas originales al generar el CSV', () => {
     const lines = [
       createPaymentLine({
-        assistantId: 'AST-005',
+        assistantId: 'AST-005', studentId: '2026000005',
       }),
 
       createPaymentLine({

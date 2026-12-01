@@ -403,7 +403,7 @@ describe('CU3 - Cierre mensual de liquidaciones', () => {
     expect(
       result.closure.exportedContent
     ).toContain(
-      '"AST-001","Ana Vargas"'
+      '2026000002,Ana Vargas'
     )
 
     expect(
@@ -627,7 +627,7 @@ describe('CU3 - Cierre mensual de liquidaciones', () => {
     expect(
       result.closure.exportedContent
         .trim()
-        .split('\r\n')
+        .split('\n')
     ).toHaveLength(1)
   })
 
