@@ -105,6 +105,7 @@ export default function PaymentsPage({
   const [error, setError] = useState('')
 
   const [showCSV, setShowCSV] = useState(false)
+  const [section, setSection] = useState<'Resumen' | 'Asistentes' | 'Incidencias' | 'Cierre e historial'>('Resumen')
 
   const [year, month] =
     period.split('-').map(Number)
@@ -547,6 +548,11 @@ export default function PaymentsPage({
         </div>
       )}
 
+      <nav aria-label="Secciones de liquidación" className="flex flex-wrap gap-2 border-b border-border pb-3">
+        {(['Resumen', 'Asistentes', 'Incidencias', 'Cierre e historial'] as const).map(item => (
+          <button key={item} type="button" aria-pressed={section === item} onClick={() => setSection(item)} className={`rounded-lg px-4 py-2 text-sm font-medium ${section === item ? 'bg-accent text-white' : 'text-muted hover:bg-surface'}`}>{item}</button>
+        ))}
+      </nav>
       {!validPeriod ? (
         <div className="rounded-xl bg-warning/10 p-4 text-sm text-warning">
           Seleccioná un periodo de liquidación válido.
@@ -554,6 +560,7 @@ export default function PaymentsPage({
       ) : (
         <>
 
+          {section === 'Resumen' && (<>
           {/* Payment summary */}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -776,7 +783,9 @@ export default function PaymentsPage({
 
           </Card>
 
+          </>)}
           {/* Payment detail */}
+          {section === 'Asistentes' && (
 
           <PaymentTable
             lines={lines}
@@ -784,9 +793,11 @@ export default function PaymentsPage({
             isClosed={isClosed}
           />
 
+          )}
           {/* Incidents only apply to open calculations */}
 
-          {!isClosed && (
+          {section === 'Incidencias' && isClosed && <p className="rounded-xl border border-border bg-surface p-5 text-sm text-muted">Este periodo está cerrado. Consultá sus resultados definitivos en Asistentes.</p>}
+          {section === 'Incidencias' && !isClosed && (
             <PaymentIncidents
               incidents={incidents}
               weeklyExcesses={weeklyExcesses}
@@ -794,6 +805,7 @@ export default function PaymentsPage({
           )}
 
           {/* Closure and export */}
+          {section === 'Cierre e historial' && (
 
           <Card className="border border-border bg-surface shadow-none">
 
@@ -1022,12 +1034,13 @@ export default function PaymentsPage({
             </Card.Content>
 
           </Card>
+          )}
 
         </>
       )}
 
       {/* Monthly closure history */}
-
+      {section === 'Cierre e historial' && (
       <Card className="border border-border bg-surface shadow-none">
 
         <Card.Content className="gap-5 p-5">
@@ -1100,14 +1113,10 @@ export default function PaymentsPage({
                   <Button
                     size="sm"
                     variant="outline"
-                    onPress={() =>
-                      handlePeriodChange(
-                        createPeriodKey(
-                          item.year,
-                          item.month
-                        )
-                      )
-                    }
+                    onPress={() => {
+                      handlePeriodChange(createPeriodKey(item.year, item.month))
+                      setSection('Resumen')
+                    }}
                   >
                     <Eye size={16} />
 
@@ -1123,6 +1132,7 @@ export default function PaymentsPage({
         </Card.Content>
 
       </Card>
+      )}
 
     </section>
   )

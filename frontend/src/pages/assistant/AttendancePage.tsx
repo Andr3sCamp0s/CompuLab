@@ -263,43 +263,6 @@ export default function AttendancePage({
         description="Consultá tus turnos y registrá tus horas de trabajo."
       />
 
-      {/* Weekly indicators */}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-
-        <StatCard
-          label="Horas asignadas"
-          value={`${formatWorkedHours(assignedMinutes)} / ${assistant?.weeklyHourLimit ?? 0} h`}
-          description="Horario semanal programado"
-          icon={CalendarClock}
-        />
-
-        <StatCard
-          label="Horas trabajadas"
-          value={formatWorkedHours(
-            workedMinutes
-          )}
-          description="Asistencias finalizadas de la semana"
-          icon={Clock3}
-          tone="success"
-        />
-
-        <StatCard
-          label="Exceso semanal"
-          value={formatWorkedHours(
-            excessMinutes
-          )}
-          description="Horas adicionales no remuneradas"
-          icon={AlertTriangle}
-          tone={
-            excessMinutes > 0
-              ? 'warning'
-              : 'neutral'
-          }
-        />
-
-      </div>
-
       {/* Error feedback */}
 
       {error && (
@@ -523,6 +486,43 @@ export default function AttendancePage({
         </Card.Content>
 
       </Card>
+
+      {/* Weekly indicators */}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+
+        <StatCard
+          label="Horas asignadas"
+          value={`${formatWorkedHours(assignedMinutes)} / ${assistant?.weeklyHourLimit ?? 0} h`}
+          description="Horario semanal programado"
+          icon={CalendarClock}
+        />
+
+        <StatCard
+          label="Horas trabajadas"
+          value={formatWorkedHours(
+            workedMinutes
+          )}
+          description="Asistencias finalizadas de la semana"
+          icon={Clock3}
+          tone="success"
+        />
+
+        <StatCard
+          label="Exceso semanal"
+          value={formatWorkedHours(
+            excessMinutes
+          )}
+          description="Horas adicionales no remuneradas"
+          icon={AlertTriangle}
+          tone={
+            excessMinutes > 0
+              ? 'warning'
+              : 'neutral'
+          }
+        />
+
+      </div>
 
       {/* Attendance history */}
 

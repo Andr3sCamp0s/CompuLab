@@ -437,11 +437,12 @@ export default function AssignShiftModal({
                   <option
                     key={assistant.id}
                     value={assistant.id}
+                    disabled={assistant.status === 'INACTIVO'}
                   >
                     {assistant.name}
                     {assistant.status === 'INACTIVO'
                       ? ' — Inactivo'
-                      : ''}
+                      : validInterval ? ` — ${Math.max(0, assistant.weeklyHourLimit - getAssignedMinutes(state, assistant.id, startAt, shift?.id) / 60)} h disponibles` : ''}
                   </option>
                 )
               )}
