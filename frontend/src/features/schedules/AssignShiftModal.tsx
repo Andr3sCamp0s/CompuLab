@@ -437,11 +437,12 @@ export default function AssignShiftModal({
                   <option
                     key={assistant.id}
                     value={assistant.id}
+                    disabled={assistant.status === 'INACTIVO'}
                   >
                     {assistant.name}
                     {assistant.status === 'INACTIVO'
                       ? ' — Inactivo'
-                      : ''}
+                      : validInterval ? ` — ${Math.max(0, assistant.weeklyHourLimit - getAssignedMinutes(state, assistant.id, startAt, shift?.id) / 60)} h disponibles` : ''}
                   </option>
                 )
               )}
@@ -617,14 +618,13 @@ export default function AssignShiftModal({
                 />
 
                 <span className="text-sm text-foreground">
-                  Simular aceptación explícita del asistente.
+                  Confirmar aceptación explícita del asistente.
                 </span>
 
               </label>
 
               <p className="text-xs leading-relaxed text-muted">
-                Esta confirmación representa una aceptación previa
-                del asistente dentro del escenario de demostración.
+                Confirmá únicamente si el asistente aceptó previamente el horario excepcional.
               </p>
 
             </div>

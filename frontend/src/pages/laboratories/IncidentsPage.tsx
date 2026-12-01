@@ -1,3 +1,4 @@
+import type { NavigationContext, Navigate } from '../../domain/navigation'
 import OperationalNotices from '../../components/common/OperationalNotices'
 import { useState } from 'react'
 import { Button, Card } from '@heroui/react'
@@ -14,7 +15,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
-  RefreshCw,
 } from 'lucide-react'
 
 import type {
@@ -40,10 +40,6 @@ import {
 } from '../../services/schedules/scheduleSelectors'
 
 import {
-  processDemoEvents,
-} from '../../services/clock/demoClockService'
-
-import {
   addDays,
   formatDateTime,
   formatWeekLabel,
@@ -52,7 +48,8 @@ import {
 type IncidentsPageProps = {
   role: Role
   profile: Profile
-  onNavigate: (id: string) => void
+  initialContext?: NavigationContext
+  onNavigate: Navigate
 }
 
 const incidentConfig = {
@@ -102,12 +99,13 @@ const selectClassName =
 export default function IncidentsPage({
   role,
   profile,
+  initialContext,
   onNavigate,
 }: IncidentsPageProps) {
-  const { state, updateState } = useDemo()
+  const { state } = useDemo()
 
   const [weekOffset, setWeekOffset] =
-    useState(0)
+    useState(initialContext?.weekOffset ?? 0)
 
   const [typeFilter, setTypeFilter] =
     useState<IncidentFilter>('all')
@@ -116,7 +114,7 @@ export default function IncidentsPage({
     useState<SeverityFilter>('all')
 
   const [laboratoryId, setLaboratoryId] =
-    useState('all')
+    useState(initialContext?.laboratoryId ?? 'all')
 
   const isSupport =
     role === 'support-coordinator'
@@ -229,17 +227,6 @@ export default function IncidentsPage({
         eyebrow={profile.label}
         title="Incidencias"
         description="Supervisá los eventos operativos y las situaciones que requieren revisión."
-        actions={
-          <Button
-            variant="outline"
-            onPress={() =>
-              updateState(processDemoEvents)
-            }
-          >
-            <RefreshCw size={17} />
-            Actualizar eventos
-          </Button>
-        }
       />
 
       {/* Summary */}
@@ -596,7 +583,8 @@ export default function IncidentsPage({
                           onNavigate(
                             getIncidentRoute(
                               incident.type
-                            )
+                            ),
+                            { laboratoryId: incident.laboratoryId ?? undefined, weekOffset }
                           )
                         }
                       >

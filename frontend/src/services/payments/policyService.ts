@@ -145,10 +145,11 @@ function validateCommon(
   if (validFrom <= today) {
     return failure(
       'RETROACTIVE_CONFIGURATION',
-      'La vigencia debe comenzar como mínimo el día siguiente.'
+      'La vigencia debe comenzar el primer día de un mes futuro.'
     )
   }
 
+  if (!validFrom.endsWith('-01')) return failure('INVALID_EFFECTIVE_DATE', 'La vigencia debe comenzar el primer día del mes.')
   return null
 }
 
@@ -181,7 +182,8 @@ export function registerRate(
 
   if (
     !Number.isFinite(input.hourlyRate) ||
-    input.hourlyRate <= 0 ||
+    input.hourlyRate <= 0 || input.hourlyRate > 999999.99 ||
+    Math.abs(input.hourlyRate * 100 - Math.round(input.hourlyRate * 100)) > 1e-7 ||
     !Number.isSafeInteger(
       Math.round(input.hourlyRate * 100)
     )
@@ -269,7 +271,8 @@ export function registerSurchargePolicy(
   if (
     !Number.isFinite(input.percentage) ||
     input.percentage < 0 ||
-    input.percentage > 100
+    input.percentage > 100 ||
+    Math.abs(input.percentage * 100 - Math.round(input.percentage * 100)) > 1e-7
   ) {
     return failure(
       'INVALID_PERCENTAGE',

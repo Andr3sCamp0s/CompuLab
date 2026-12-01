@@ -1,3 +1,4 @@
+import type { NavigationContext, Navigate } from '../../domain/navigation'
 import WeeklyMachineReport from '../../components/common/WeeklyMachineReport'
 import { useState } from 'react'
 import { Button, Card } from '@heroui/react'
@@ -46,24 +47,26 @@ import {
 type LaboratoriesPageProps = {
   role: Role
   profile: Profile
-  onNavigate: (id: string) => void
+  initialContext?: NavigationContext
+  onNavigate: Navigate
 }
 
 export default function LaboratoriesPage({
   role,
   profile,
+  initialContext,
   onNavigate,
 }: LaboratoriesPageProps) {
   const { state } = useDemo()
 
   const [campusId, setCampusId] =
-    useState('all')
+    useState(initialContext?.campusId ?? 'all')
 
   const [weekOffset, setWeekOffset] =
-    useState(0)
+    useState(initialContext?.weekOffset ?? 0)
 
   const [selectedId, setSelectedId] =
-    useState<string | null>(null)
+    useState<string | null>(initialContext?.laboratoryId ?? null)
 
   const isSupport =
     role === 'support-coordinator'
@@ -183,7 +186,7 @@ export default function LaboratoriesPage({
           <Button
             variant="outline"
             onPress={() =>
-              onNavigate(machineRoute)
+              onNavigate(machineRoute, { campusId })
             }
           >
             <Monitor size={17} />
@@ -528,7 +531,7 @@ export default function LaboratoriesPage({
                 variant="outline"
                 size="sm"
                 onPress={() =>
-                  onNavigate(scheduleRoute)
+                  onNavigate(scheduleRoute, { campusId: selected.laboratory.campusId, laboratoryId: selected.laboratory.id, weekOffset })
                 }
               >
                 <CalendarDays size={17} />
@@ -704,7 +707,7 @@ export default function LaboratoriesPage({
             <Button
               variant="outline"
               onPress={() =>
-                onNavigate('incidents')
+                onNavigate('incidents', { weekOffset })
               }
             >
               <AlertTriangle size={17} />

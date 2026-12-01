@@ -1,3 +1,4 @@
+import { useToast } from '../../context/ToastContext'
 import { useState } from 'react'
 
 import { Button, Card } from '@heroui/react'
@@ -25,6 +26,7 @@ import {
 import { useDemo } from '../../context/useDemo'
 
 import PageHeader from '../../components/common/PageHeader'
+import AppModal from '../../components/common/AppModal'
 import StatCard from '../../components/common/StatCard'
 
 import MachineGrid from '../../features/reservations/MachineGrid'
@@ -72,6 +74,7 @@ export default function ReserveMachinePage({
   onNavigate,
 }: ReserveMachinePageProps) {
   const { state, updateState } = useDemo()
+  const notify = useToast()
 
   // Reservation form
 
@@ -91,10 +94,10 @@ export default function ReserveMachinePage({
   )
 
   const [startTime, setStartTime] =
-    useState('11:00')
+    useState('')
 
   const [endTime, setEndTime] =
-    useState('12:00')
+    useState('')
 
   const [selectedMachineId, setSelectedMachineId] =
     useState('')
@@ -156,7 +159,9 @@ export default function ReserveMachinePage({
     new Date(startAt).getTime()
   )
     ? startAt
-    : state.now
+    : Number.isFinite(new Date(`${date}T12:00:00-06:00`).getTime())
+      ? `${date}T12:00:00-06:00`
+      : state.now
 
   const reservedMinutes = getWeeklyReservedMinutes(
     state,
@@ -184,6 +189,26 @@ export default function ReserveMachinePage({
       startAt,
       endAt
     )
+
+  const remainingMinutes = Math.max(0, RESERVATION_RULES.MAX_WEEKLY_MINUTES - reservedMinutes)
+  const exceedsQuota = validSchedule && requestedMinutes > remainingMinutes
+  const canChooseMachine = validSchedule && hasCoverage && !exceedsQuota && !activeLimitReached
+  const suggestedSlots: { start: string; end: string; free: number }[] = []
+  if (selectedLaboratory && date && !activeLimitReached) {
+    const length = remainingMinutes >= 60 ? 60 : Math.floor(remainingMinutes / 30) * 30
+    const time = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+    if (length > 0) {
+      for (let minute = 0; minute + length < 1440 && suggestedSlots.length < 6; minute += 30) {
+        const start = time(minute)
+        const end = time(minute + length)
+        const from = `${date}T${start}:00-06:00`
+        const to = `${date}T${end}:00-06:00`
+        if (new Date(from).getTime() < new Date(state.now).getTime() || !hasLaboratoryCoverage(state, laboratoryId, from, to)) continue
+        const free = getLaboratoryMachinesAvailability(state, laboratoryId, from, to).filter(item => item.availability === 'LIBRE').length
+        if (free) suggestedSlots.push({ start, end, free })
+      }
+    }
+  }
 
   // Machine availability
 
@@ -235,7 +260,7 @@ export default function ReserveMachinePage({
       : undefined
 
   const canSubmit =
-    preview?.ok === true &&
+    canChooseMachine && preview?.ok === true &&
     pendingReservationId === null
 
   function clearSelection() {
@@ -296,6 +321,7 @@ export default function ReserveMachinePage({
       return
     }
 
+    notify("Reserva registrada correctamente.")
     setPendingReservationId(input.reservationId)
 
     updateState((previousState) => {
@@ -487,14 +513,14 @@ export default function ReserveMachinePage({
 
             <p>
               Ya tenés una reserva activa.
-              Podés consultar otros horarios, pero no
-              realizar una nueva reserva hasta finalizar
-              la actual.
+              Para realizar otra reserva, primero debés finalizar o cancelar la actual.
             </p>
+            <Button variant="outline" onPress={() => onNavigate('my-reservations')}>Ver mi reserva</Button>
 
           </div>
         )}
 
+      {!activeLimitReached && !completedReservation && (<>
       {/* Laboratory and schedule selection */}
 
       <Card className="border border-border bg-surface shadow-none">
@@ -653,6 +679,12 @@ export default function ReserveMachinePage({
 
           </div>
 
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium">Horarios sugeridos</h3>
+            {suggestedSlots.length ? <div className="flex flex-wrap gap-2">
+              {suggestedSlots.map(slot => <button key={slot.start} type="button" aria-pressed={startTime === slot.start && endTime === slot.end} onClick={() => { setStartTime(slot.start); setEndTime(slot.end); clearSelection() }} className={`rounded-lg border px-3 py-2 text-sm ${startTime === slot.start && endTime === slot.end ? 'border-accent bg-accent/10 text-accent' : 'border-border hover:border-accent'}`}>{slot.start} – {slot.end} · {slot.free} libres</button>)}
+            </div> : <p className="text-sm text-muted">No hay sugerencias disponibles. Probá otra fecha, laboratorio o un intervalo personalizado.</p>}
+          </div>
           {validInterval && (
             <div className="flex items-center gap-2 text-sm text-muted">
 
@@ -669,7 +701,9 @@ export default function ReserveMachinePage({
 
           {/* Schedule validation */}
 
-          {!validInterval ? (
+          {!startTime || !endTime ? (
+            <p className="text-sm text-muted">Elegí un horario sugerido o indicá las horas manualmente.</p>
+          ) : !validInterval ? (
             <p
               role="alert"
               className="rounded-lg bg-danger/10 p-3 text-sm text-danger"
@@ -691,6 +725,8 @@ export default function ReserveMachinePage({
             >
               Una reserva no puede superar las 2 horas.
             </p>
+          ) : exceedsQuota ? (
+            <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">Te quedan {formatHours(remainingMinutes)} h disponibles esta semana. Reducí la duración o elegí otra semana.</p>
           ) : (
             <div
               role="status"
@@ -730,7 +766,7 @@ export default function ReserveMachinePage({
 
       {/* Machine selection */}
 
-      <MachineGrid
+      {canChooseMachine && <MachineGrid
         machines={
           validSchedule
             ? machines
@@ -744,18 +780,18 @@ export default function ReserveMachinePage({
         }
         selectedMachineId={selectedMachineId}
         onSelect={handleMachineSelect}
-      />
+      />}
+      </>)}
 
       {/* Reservation summary */}
-
-      <Card className="border border-border bg-surface shadow-none">
-
-        <Card.Content className="gap-5 p-5">
+      {selectedMachineId && !completedReservation && !pendingReservationId && (
+      <AppModal title="Confirmar reserva" onClose={clearSelection}>
+        <div className="space-y-4">
 
           <div>
 
             <h2 className="font-semibold">
-              3. Resumen de reserva
+              Resumen de reserva
             </h2>
 
             <p className="mt-1 text-sm text-muted">
@@ -903,8 +939,7 @@ export default function ReserveMachinePage({
               />
 
               <p className="text-sm text-muted">
-                Seleccioná una máquina disponible para
-                consultar el resumen.
+                La máquina o el horario ya no está disponible. Cerrá esta ventana y elegí otra opción.
               </p>
 
             </div>
@@ -946,9 +981,8 @@ export default function ReserveMachinePage({
 
           </Button>
 
-        </Card.Content>
-
-      </Card>
+        </div>
+      </AppModal>)}
 
     </section>
   )

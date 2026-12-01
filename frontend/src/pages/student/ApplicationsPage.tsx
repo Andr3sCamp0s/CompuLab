@@ -1,3 +1,5 @@
+import { useToast } from '../../context/ToastContext'
+import AppModal from '../../components/common/AppModal'
 import { useState } from 'react'
 import { Button, Card } from '@heroui/react'
 
@@ -68,6 +70,7 @@ export default function ApplicationsPage({
   profile,
 }: ApplicationsPageProps) {
   const { state, updateState } = useDemo()
+  const notify = useToast()
 
   const [selectedCallId, setSelectedCallId] =
     useState<string | null>(null)
@@ -203,6 +206,7 @@ export default function ApplicationsPage({
         : previousState
     })
 
+    notify("Postulación registrada correctamente.")
     setSubmittedId(input.applicationId)
     setSelectedCallId(null)
   }
@@ -340,6 +344,7 @@ export default function ApplicationsPage({
       </Card>
 
       {selectedCall && (
+        <AppModal title="Nueva postulación" onClose={() => { setSelectedCallId(null); setError('') }} size="xl">
         <Card className="border border-accent/30 bg-surface shadow-none">
           <Card.Content className="gap-5 p-5">
 
@@ -363,7 +368,7 @@ export default function ApplicationsPage({
               </p>
 
               <p className="mt-1 text-xs text-muted">
-                Identificación institucional simulada:
+                Identificación institucional:
                 {' '}{profile.id}
               </p>
             </div>
@@ -594,6 +599,7 @@ export default function ApplicationsPage({
 
           </Card.Content>
         </Card>
+        </AppModal>
       )}
 
       {selectedCallId && !selectedCall && (

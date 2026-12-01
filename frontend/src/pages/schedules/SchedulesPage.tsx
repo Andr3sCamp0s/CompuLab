@@ -1,3 +1,6 @@
+import type { NavigationContext } from '../../domain/navigation'
+import { useToast } from '../../context/ToastContext'
+import AppModal from '../../components/common/AppModal'
 import { useState } from 'react'
 import { Button, Card } from '@heroui/react'
 
@@ -44,6 +47,7 @@ import {
 type SchedulesPageProps = {
   role: Role
   profile: Profile
+  initialContext?: NavigationContext
 }
 
 const selectClassName =
@@ -52,15 +56,17 @@ const selectClassName =
 export default function SchedulesPage({
   role,
   profile,
+  initialContext,
 }: SchedulesPageProps) {
   const { state } = useDemo()
+  const notify = useToast()
 
-  const [weekOffset, setWeekOffset] = useState(0)
+  const [weekOffset, setWeekOffset] = useState(initialContext?.weekOffset ?? 0)
 
-  const [campusId, setCampusId] = useState('all')
+  const [campusId, setCampusId] = useState(initialContext?.campusId ?? 'all')
 
   const [laboratoryId, setLaboratoryId] =
-    useState('all')
+    useState(initialContext?.laboratoryId ?? 'all')
 
   const [selectedShiftId, setSelectedShiftId] =
     useState<string | null>(null)
@@ -173,7 +179,8 @@ export default function SchedulesPage({
     setWeekOffset(offset)
     setCampusId(laboratory?.campusId ?? 'all')
     setLaboratoryId(assignedShift.laboratoryId)
-    setSelectedShiftId(assignedShift.id)
+    setSelectedShiftId(null)
+    notify('Turno asignado correctamente.')
     setFeedback('La asignación del turno fue procesada correctamente.')
     setAssignmentModal(null)
   }
@@ -449,6 +456,7 @@ export default function SchedulesPage({
       {/* Selected shift details */}
 
       {selectedShift && (
+        <AppModal title="Detalle del turno" onClose={() => setSelectedShiftId(null)} size="lg">
         <Card className="border border-border bg-surface shadow-none">
 
           <Card.Content className="gap-4 p-5">
@@ -620,6 +628,7 @@ export default function SchedulesPage({
                   variant="primary"
                   onPress={() => {
                     setFeedback('')
+                    setSelectedShiftId(null)
                     setAssignmentModal({ shift: selectedShift })
                   }}
                 >
@@ -634,6 +643,7 @@ export default function SchedulesPage({
           </Card.Content>
 
         </Card>
+        </AppModal>
       )}
 
       {assignmentModal && (

@@ -79,6 +79,8 @@ type PaymentAccumulator = {
   surchargeMinutes: number
   unpaidMinutes: number
 
+  hourlyRate: number
+  surchargePercentage: number
   regularAmountCents: number
   surchargeAmountCents: number
 }
@@ -106,10 +108,10 @@ function overlapsPeriod(
 // Create a new accumulator for an assistant.
 
 function createAccumulator(
-  assistant: Assistant
+  assistant: Assistant, hourlyRate: number, surchargePercentage: number
 ): PaymentAccumulator {
   return {
-    assistant,
+    assistant, hourlyRate, surchargePercentage,
 
     regularMinutes: 0,
     surchargeMinutes: 0,
@@ -505,12 +507,12 @@ export function calculateMonthlyPayment(
     const rate = getApplicableRate(
       state,
       assistant.category,
-      shift.startAt
+      new Date(period.start).toISOString()
     )
 
     const policy = getApplicableSurchargePolicy(
       state,
-      shift.startAt
+      new Date(period.start).toISOString()
     )
 
     if (!rate) {
@@ -539,7 +541,7 @@ export function calculateMonthlyPayment(
 
     if (
       !Number.isFinite(rate.hourlyRate) ||
-      rate.hourlyRate < 0 ||
+      rate.hourlyRate <= 0 || rate.hourlyRate > 999999.99 ||
       !Number.isFinite(policy.percentage) ||
       policy.percentage < 0 ||
       policy.percentage > 100 ||
@@ -569,7 +571,7 @@ export function calculateMonthlyPayment(
 
     if (!accumulator) {
       accumulator = createAccumulator(
-        assistant
+        assistant, rate.hourlyRate, policy.percentage
       )
 
       accumulators.set(
@@ -662,6 +664,9 @@ export function calculateMonthlyPayment(
 
           category:
             accumulator.assistant.category,
+          studentId: accumulator.assistant.studentId,
+          hourlyRate: accumulator.hourlyRate,
+          surchargePercentage: accumulator.surchargePercentage,
 
           regularMinutes:
             accumulator.regularMinutes,

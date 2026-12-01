@@ -1,3 +1,5 @@
+import { useToast } from '../../context/ToastContext'
+import AppModal from '../../components/common/AppModal'
 import { useState } from 'react'
 import { Button, Card } from '@heroui/react'
 
@@ -9,7 +11,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Building2,
-  Users,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
@@ -142,6 +143,7 @@ export default function ShiftOfferWorkspace({
     state: storedState,
     updateState,
   } = useDemo()
+  const notify = useToast()
 
   // Also derive expirations when opening the page.
 
@@ -149,8 +151,7 @@ export default function ShiftOfferWorkspace({
     storedState
   )
 
-  const [selectedUserId, setSelectedUserId] =
-    useState(profile.id)
+  const selectedUserId = profile.id
 
   const [weekOffset, setWeekOffset] =
     useState(0)
@@ -366,21 +367,6 @@ export default function ShiftOfferWorkspace({
     setFeedback(null)
   }
 
-  function handleIdentityChange(
-    userId: string
-  ) {
-    setSelectedUserId(userId)
-
-    setWeekOffset(0)
-    setLaboratoryFilter('all')
-
-    setPendingAction(null)
-    setAcceptedOutside(false)
-
-    setError('')
-    setFeedback(null)
-  }
-
   function handleConfirm() {
     if (!pendingAction) {
       return
@@ -487,6 +473,7 @@ export default function ShiftOfferWorkspace({
         `${actionLabels[action.operation]}: operación realizada correctamente.`,
     })
 
+    notify(`${actionLabels[action.operation]}: operación realizada correctamente.`)
     setPendingAction(null)
   }
 
@@ -774,63 +761,6 @@ export default function ShiftOfferWorkspace({
           ) : undefined
         }
       />
-
-      {/* Demonstration identity */}
-
-      {!isCoordinatorMode && (
-        <Card className="border border-border bg-surface shadow-none">
-
-          <Card.Content className="gap-3 p-5">
-
-            <div className="flex items-center gap-2">
-
-              <Users
-                size={20}
-                className="text-accent"
-              />
-
-              <h2 className="font-semibold">
-                Perfil de demostración
-              </h2>
-
-            </div>
-
-            <p className="text-xs text-muted">
-              Seleccioná el asistente que deseás simular
-              en esta pantalla.
-            </p>
-
-            <select
-              aria-label="Asistente de demostración"
-              value={selectedUserId}
-              onChange={(event) =>
-                handleIdentityChange(
-                  event.target.value
-                )
-              }
-              className={selectClassName}
-            >
-
-              {state.assistants.map((item) => (
-                <option
-                  key={item.id}
-                  value={item.userId}
-                >
-                  {item.name}
-                  {' · Categoría '}
-                  {item.category}
-                  {item.status === 'INACTIVO'
-                    ? ' · Inactivo'
-                    : ''}
-                </option>
-              ))}
-
-            </select>
-
-          </Card.Content>
-
-        </Card>
-      )}
 
       {/* Feedback */}
 
@@ -1277,6 +1207,7 @@ export default function ShiftOfferWorkspace({
       {/* Action confirmation */}
 
       {pendingAction && (
+        <AppModal title="Confirmar operación" onClose={() => { setPendingAction(null); setError('') }} size="sm">
         <Card className="border border-warning/30 bg-surface shadow-none">
 
           <Card.Content className="gap-4 p-5">
@@ -1388,6 +1319,7 @@ export default function ShiftOfferWorkspace({
           </Card.Content>
 
         </Card>
+        </AppModal>
       )}
 
     </section>

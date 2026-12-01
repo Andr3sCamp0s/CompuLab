@@ -1,3 +1,5 @@
+import AppModal from '../../components/common/AppModal'
+import { useToast } from '../../context/ToastContext'
 import { useState } from 'react'
 import { PAYMENT_RULES } from '../../domain/payments'
 
@@ -49,7 +51,6 @@ import type {
 } from '../../services/payments/policyService'
 
 import {
-  addDays,
   getLocalDateKey,
   formatDate,
   formatDateTime,
@@ -122,10 +123,10 @@ export default function PoliciesPage({
   profile,
 }: PoliciesPageProps) {
   const { state, updateState } = useDemo()
+  const notify = useToast()
 
-  const minimumDate = getLocalDateKey(
-    addDays(state.now, 1)
-  )
+  const [currentYear, currentMonth] = getLocalDateKey(state.now).split('-').map(Number)
+  const minimumDate = new Date(Date.UTC(currentYear, currentMonth, 1)).toISOString().slice(0, 10)
 
   const currentRateA = getApplicableRate(
     state,
@@ -144,6 +145,8 @@ export default function PoliciesPage({
       state,
       state.now
     )
+
+  const [form, setForm] = useState<'rate' | 'policy' | null>(null)
 
   // Rate form.
 
@@ -245,7 +248,9 @@ export default function PoliciesPage({
         'La nueva tarifa fue registrada correctamente.',
     })
 
+    notify('Nueva tarifa registrada.')
     setHourlyRate('')
+    setForm(null)
   }
 
   function handleRegisterPolicy() {
@@ -295,12 +300,14 @@ export default function PoliciesPage({
         : previousState
     })
 
+    notify('Nueva política de recargo registrada.')
     setFeedback({
       kind: 'policy',
       id: result.configuration.id,
       message:
         'La nueva política de recargo fue registrada correctamente.',
     })
+    setForm(null)
   }
 
   if (role !== 'support-coordinator') {
@@ -403,7 +410,7 @@ export default function PoliciesPage({
           </p>
 
           <p className="mt-2 text-xs text-muted">
-            Reloj de demostración:{' '}
+            Fecha de referencia:{' '}
             {formatDateTime(state.now)}
           </p>
 
@@ -444,36 +451,15 @@ export default function PoliciesPage({
         </div>
       )}
 
-      {/* Registration forms */}
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-
-        {/* New rate */}
-
-        <Card className="border border-border bg-surface shadow-none">
-
-          <Card.Content className="gap-5 p-5">
-
-            <div className="flex items-start gap-3">
-
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                <Wallet size={23} />
-              </div>
-
-              <div>
-
-                <h2 className="text-lg font-semibold">
-                  Registrar tarifa
-                </h2>
-
-                <p className="mt-1 text-sm text-muted">
-                  Definí un nuevo monto por hora.
-                </p>
-
-              </div>
-
-            </div>
-
+      <div className="flex flex-wrap gap-3">
+        <Button variant="primary" onPress={() => { setRateError(''); setHourlyRate(''); setRateDate(minimumDate); setForm('rate') }}>
+          <Plus size={18} /> Nueva tarifa
+        </Button>
+        <Button variant="outline" onPress={() => { setPolicyError(''); setPercentage(String(currentPolicy?.percentage ?? 25)); setPolicyDate(minimumDate); setForm('policy') }}>
+          <Settings2 size={18} /> Nuevo recargo
+        </Button>
+      </div>
+      {form === 'rate' && <AppModal title="Registrar tarifa" onClose={() => setForm(null)}>
             <form
               className="space-y-4"
               onSubmit={(event) => {
@@ -519,6 +505,7 @@ export default function PoliciesPage({
                 <input
                   type="number"
                   min="0.01"
+                  max="999999.99"
                   step="0.01"
                   required
                   value={hourlyRate}
@@ -556,8 +543,8 @@ export default function PoliciesPage({
 
               <p className="text-xs leading-relaxed text-muted">
                 La nueva tarifa se aplicará a los
-                turnos que comiencen desde la fecha
-                seleccionada, hasta que entre en
+                periodos mensuales desde la fecha
+                seleccionada (primer día del mes), hasta que entre en
                 vigor otra tarifa de la misma categoría.
               </p>
 
@@ -570,6 +557,7 @@ export default function PoliciesPage({
                 </p>
               )}
 
+              <Button type="button" variant="outline" className="w-full" onPress={() => setForm(null)}>Cancelar</Button>
               <Button
                 type="submit"
                 variant="primary"
@@ -580,37 +568,8 @@ export default function PoliciesPage({
               </Button>
 
             </form>
-
-          </Card.Content>
-
-        </Card>
-
-        {/* New surcharge policy */}
-
-        <Card className="border border-border bg-surface shadow-none">
-
-          <Card.Content className="gap-5 p-5">
-
-            <div className="flex items-start gap-3">
-
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                <Settings2 size={23} />
-              </div>
-
-              <div>
-
-                <h2 className="text-lg font-semibold">
-                  Registrar política de recargo
-                </h2>
-
-                <p className="mt-1 text-sm text-muted">
-                  Configurá las condiciones del pago adicional.
-                </p>
-
-              </div>
-
-            </div>
-
+      </AppModal>}
+      {form === 'policy' && <AppModal title="Registrar política de recargo" onClose={() => setForm(null)}>
             <form
               className="space-y-4"
               onSubmit={(event) => {
@@ -690,6 +649,7 @@ export default function PoliciesPage({
                 </p>
               )}
 
+              <Button type="button" variant="outline" className="w-full" onPress={() => setForm(null)}>Cancelar</Button>
               <Button
                 type="submit"
                 variant="primary"
@@ -700,12 +660,7 @@ export default function PoliciesPage({
               </Button>
 
             </form>
-
-          </Card.Content>
-
-        </Card>
-
-      </div>
+      </AppModal>}
 
       {/* Rate history */}
 
@@ -975,8 +930,7 @@ export default function PoliciesPage({
 
           <p className="text-sm leading-relaxed text-muted">
             Las configuraciones se seleccionan según
-            la fecha de inicio programada de cada
-            turno. Los periodos cerrados conservan
+            el primer día del periodo mensual. El inicio programado del turno determina si aplica recargo. Los periodos cerrados conservan
             sus resultados y su archivo original,
             independientemente de las configuraciones
             registradas posteriormente.

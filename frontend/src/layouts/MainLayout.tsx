@@ -16,6 +16,8 @@ type MainLayoutProps = {
   profiles: Record<Role, Profile>
   onNavigate: (id: string) => void
   onRoleChange: (role: Role) => void
+  assistantId: string
+  onAssistantChange: (id: string) => void
 }
 
 export default function MainLayout({
@@ -27,6 +29,8 @@ export default function MainLayout({
   profiles,
   onNavigate,
   onRoleChange,
+  assistantId,
+  onAssistantChange,
 }: MainLayoutProps) {
 
   const menuRef = useRef<HTMLDialogElement>(null)
@@ -85,6 +89,8 @@ export default function MainLayout({
           role={role}
           profiles={profiles}
           onRoleChange={onRoleChange}
+          assistantId={assistantId}
+          onAssistantChange={onAssistantChange}
           onMenuOpen={openMenu}
         />
 
