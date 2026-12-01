@@ -1,109 +1,105 @@
-"""Función de aptitud 2: verifica encapsulamiento y precisión monetaria en el dominio.
+"""Aptitud 2: estado de dominio privado y precisión sin float.
 
-Exige que:
-1. Las entidades de dominio (con __init__) solo asignen atributos privados (self._...)
-   para evitar modelos anémicos con estado público mutable.
-2. El módulo liquidacion.py nunca utilice 'float' para dinero ni horas (debe usar Decimal).
+Inspección estática de escrituras directas, no garantía de inmutabilidad en ejecución.
 """
-
 from __future__ import annotations
 
 import ast
 from pathlib import Path
 
+import pytest
+
 RAIZ_DOMINIO = Path(__file__).resolve().parents[2] / "compulab" / "dominio"
 
 
-def verificar_integridad_dominio(directorio_dominio: Path) -> list[str]:
-    """Inspecciona el AST del dominio en busca de atributos públicos en __init__ o uso de float."""
-    violaciones: list[str] = []
-
-    for archivo in sorted(directorio_dominio.rglob("*.py")):
-        arbol = ast.parse(archivo.read_text(encoding="utf-8"), filename=str(archivo))
-
-        # 1. Verificar atributos privados en __init__ de las clases de dominio
-        for nodo in arbol.body:
-            if isinstance(nodo, ast.ClassDef) and not _es_excepcion_o_protocolo(nodo):
-                for miembro in nodo.body:
-                    if isinstance(miembro, ast.FunctionDef) and miembro.name == "__init__":
-                        violaciones.extend(
-                            _revisar_atributos_privados(archivo.name, nodo.name, miembro)
-                        )
-
-        # 2. Prohibir float en el módulo de liquidación (dinero y horas deben usar Decimal)
-        if archivo.name == "liquidacion.py":
-            violaciones.extend(_revisar_sin_float(archivo.name, arbol))
-
-    return violaciones
-
-
 def _es_excepcion_o_protocolo(clase: ast.ClassDef) -> bool:
-    nombres_bases = {
-        base.id for base in clase.bases if isinstance(base, ast.Name)
-    }
-    return bool(nombres_bases & {"Exception", "ErrorDeDominio", "Protocol", "Enum"})
+    return any((base.id if isinstance(base, ast.Name) else
+                base.attr if isinstance(base, ast.Attribute) else "")
+               in {"Exception", "ErrorDeDominio", "Protocol", "Enum"}
+               for base in clase.bases)
 
 
-def _revisar_atributos_privados(
-    nombre_archivo: str, nombre_clase: str, init_fn: ast.FunctionDef
-) -> list[str]:
-    errores: list[str] = []
-    for sub in ast.walk(init_fn):
-        objetivos: list[ast.expr] = []
-        if isinstance(sub, ast.Assign):
-            objetivos.extend(sub.targets)
-        elif isinstance(sub, ast.AnnAssign):
-            objetivos.append(sub.target)
+def _receptor(nodo: ast.AST, receptor: str) -> bool:
+    return isinstance(nodo, ast.Name) and nodo.id == receptor
 
-        for objetivo in objetivos:
-            if (
-                isinstance(objetivo, ast.Attribute)
-                and isinstance(objetivo.value, ast.Name)
-                and objetivo.value.id == "self"
-                and not objetivo.attr.startswith("_")
-            ):
-                errores.append(
-                    f"{nombre_archivo}:{sub.lineno} {nombre_clase}.__init__ asigna "
-                    f"atributo público 'self.{objetivo.attr}' (debe ser privado con '_')"
-                )
+
+def _revisar_clase(archivo: str, clase: ast.ClassDef) -> list[str]:
+    errores = []
+    for metodo in clase.body:
+        if not isinstance(metodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if any(isinstance(d, ast.Name) and d.id in {"staticmethod", "classmethod"} for d in metodo.decorator_list):
+            continue
+        args = metodo.args.posonlyargs + metodo.args.args
+        if not args:
+            continue
+        receptor = args[0].arg
+        for nodo in ast.walk(metodo):
+            atributo = None
+            if (isinstance(nodo, ast.Attribute) and isinstance(nodo.ctx, (ast.Store, ast.Del))
+                    and _receptor(nodo.value, receptor)):
+                atributo = nodo.attr
+            elif isinstance(nodo, ast.Call):
+                funcion = nodo.func
+                es_setattr = isinstance(funcion, ast.Name) and funcion.id in {"setattr", "delattr"}
+                es_setattr |= isinstance(funcion, ast.Attribute) and funcion.attr in {"__setattr__", "__delattr__", "setattr", "delattr"}
+                if es_setattr and len(nodo.args) >= 2 and _receptor(nodo.args[0], receptor):
+                    nombre = nodo.args[1]
+                    atributo = nombre.value if isinstance(nombre, ast.Constant) and isinstance(nombre.value, str) else "<dinámico>"
+                elif (isinstance(funcion, ast.Attribute) and funcion.attr in {"__setattr__", "__delattr__"}
+                      and _receptor(funcion.value, receptor) and nodo.args):
+                    nombre = nodo.args[0]
+                    atributo = nombre.value if isinstance(nombre, ast.Constant) and isinstance(nombre.value, str) else "<dinámico>"
+            if atributo is not None and not atributo.startswith('_'):
+                errores.append(f"{archivo}:{nodo.lineno} {clase.name}.{metodo.name}: atributo público {receptor}.{atributo}")
     return errores
 
 
-def _revisar_sin_float(nombre_archivo: str, arbol: ast.AST) -> list[str]:
-    errores: list[str] = []
-    for nodo in ast.walk(arbol):
-        if isinstance(nodo, ast.Name) and nodo.id == "float":
-            errores.append(
-                f"{nombre_archivo}:{nodo.lineno} usa 'float' en liquidación (debe usar Decimal)"
-            )
-        elif isinstance(nodo, ast.Constant) and isinstance(nodo.value, float):
-            errores.append(
-                f"{nombre_archivo}:{nodo.lineno} usa literal flotante '{nodo.value}' (debe usar Decimal)"
-            )
+def verificar_integridad_dominio(directorio_dominio: Path) -> list[str]:
+    if not directorio_dominio.is_dir() or not list(directorio_dominio.rglob('*.py')):
+        return [f"Dominio ausente o vacío: {directorio_dominio}"]
+    errores = []
+    for archivo in sorted(directorio_dominio.rglob('*.py')):
+        arbol = ast.parse(archivo.read_text(encoding='utf-8'), filename=str(archivo))
+        for nodo in ast.walk(arbol):
+            if isinstance(nodo, ast.ClassDef) and not _es_excepcion_o_protocolo(nodo):
+                errores.extend(_revisar_clase(archivo.name, nodo))
+            if ((isinstance(nodo, ast.Name) and nodo.id == 'float')
+                or (isinstance(nodo, ast.Attribute) and nodo.attr == 'float')
+                or (isinstance(nodo, ast.alias) and nodo.name == 'float')):
+                errores.append(f"{archivo.name}:{getattr(nodo, 'lineno', '?')} usa 'float'; utilizar Decimal")
+            elif isinstance(nodo, ast.Constant) and isinstance(nodo.value, float):
+                errores.append(f"{archivo.name}:{nodo.lineno} literal flotante '{nodo.value}'")
     return errores
 
 
 def test_fitness_dominio_cumple_encapsulamiento_y_precision():
-    """El build falla si el dominio expone atributos públicos en __init__ o usa float en dinero."""
-    violaciones = verificar_integridad_dominio(RAIZ_DOMINIO)
-    assert violaciones == [], "Violaciones de integridad en dominio:\n" + "\n".join(
-        violaciones
-    )
+    assert not (errores := verificar_integridad_dominio(RAIZ_DOMINIO)), '\n'.join(errores)
 
 
-def test_fitness_integridad_dominio_detecta_violacion_plantada(tmp_path: Path):
-    """Prueba de la función de aptitud: planta un atributo público y un float y exige detectarlos."""
-    archivo_malo = tmp_path / "liquidacion.py"
-    archivo_malo.write_text(
-        "class PagoMalo:\n"
-        "    def __init__(self, monto: float) -> None:\n"
-        "        self.monto = monto + 0.5\n",
-        encoding="utf-8",
-    )
+@pytest.mark.parametrize('codigo', [
+    'class Entidad:\n    def __init__(self):\n        self.monto = 1',
+    'class Entidad:\n    def cambiar(self):\n        self.monto = 1',
+    'class Entidad:\n    def cambiar(self):\n        self.a, self._b = (1, 2)',
+    'class Entidad:\n    def cambiar(self):\n        self.a += 1',
+    'class Entidad:\n    def cambiar(self):\n        setattr(self, "monto", 1)',
+    'class Entidad:\n    def cambiar(self, campo):\n        setattr(self, campo, 1)',
+    'class Entidad:\n    def cambiar(self):\n        object.__setattr__(self, "monto", 1)',
+    'class Entidad:\n    def cambiar(self):\n        self.__setattr__("monto", 1)',
+    'class Exterior:\n    class Interior:\n        def __init__(self):\n            self.monto = 1',
+    'def calcular():\n    return float(1)',
+    'def calcular():\n    return 0.5',
+    'from builtins import float as F',
+])
+def test_fitness_integridad_dominio_detecta_violacion_plantada(tmp_path, codigo):
+    (tmp_path / 'maquinas.py').write_text(codigo, encoding='utf-8')
+    assert verificar_integridad_dominio(tmp_path), codigo
 
-    violaciones = verificar_integridad_dominio(tmp_path)
 
-    assert len(violaciones) == 3
-    assert any("self.monto" in v for v in violaciones)
-    assert any("usa 'float'" in v for v in violaciones)
-    assert any("literal flotante '0.5'" in v for v in violaciones)
+def test_fitness_integridad_permite_estado_privado_y_decimal(tmp_path):
+    (tmp_path / 'entidad.py').write_text(
+        'from decimal import Decimal\nclass Entidad:\n'
+        '    def __init__(self):\n        self._monto = Decimal("0.5")\n'
+        '    @property\n    def monto(self):\n        return self._monto\n'
+        '    def cambiar(self):\n        self._monto = Decimal("1.25")\n', encoding='utf-8')
+    assert verificar_integridad_dominio(tmp_path) == []
