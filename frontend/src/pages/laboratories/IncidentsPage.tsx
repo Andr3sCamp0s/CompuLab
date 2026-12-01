@@ -14,7 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
-  RefreshCw,
 } from 'lucide-react'
 
 import type {
@@ -38,10 +37,6 @@ import type {
 import {
   getAccessibleLaboratories,
 } from '../../services/schedules/scheduleSelectors'
-
-import {
-  processDemoEvents,
-} from '../../services/clock/demoClockService'
 
 import {
   addDays,
@@ -104,7 +99,7 @@ export default function IncidentsPage({
   profile,
   onNavigate,
 }: IncidentsPageProps) {
-  const { state, updateState } = useDemo()
+  const { state } = useDemo()
 
   const [weekOffset, setWeekOffset] =
     useState(0)
@@ -229,17 +224,6 @@ export default function IncidentsPage({
         eyebrow={profile.label}
         title="Incidencias"
         description="Supervisá los eventos operativos y las situaciones que requieren revisión."
-        actions={
-          <Button
-            variant="outline"
-            onPress={() =>
-              updateState(processDemoEvents)
-            }
-          >
-            <RefreshCw size={17} />
-            Actualizar eventos
-          </Button>
-        }
       />
 
       {/* Summary */}

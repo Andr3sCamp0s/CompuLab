@@ -1,3 +1,5 @@
+import { useToast } from '../../context/ToastContext'
+import AppModal from '../../components/common/AppModal'
 import { useState } from 'react'
 import { Button, Card } from '@heroui/react'
 
@@ -7,7 +9,6 @@ import {
   CalendarClock,
   CheckCircle2,
   Plus,
-  Clock3,
 } from 'lucide-react'
 
 import type {
@@ -50,10 +51,6 @@ import type {
 } from '../../services/recruitment/recruitmentService'
 
 import {
-  advanceDemoClock,
-} from '../../services/clock/demoClockService'
-
-import {
   formatDateTime,
   getLocalDateKey,
 } from '../../utils/dates'
@@ -87,6 +84,7 @@ export default function RecruitmentPage({
   profile,
 }: RecruitmentPageProps) {
   const { state, updateState } = useDemo()
+  const notify = useToast()
 
   const calls = getRecruitmentCalls(state)
 
@@ -218,6 +216,7 @@ export default function RecruitmentPage({
         ),
     })
 
+    notify(message)
     return result.record
   }
 
@@ -383,26 +382,6 @@ export default function RecruitmentPage({
     )
   }
 
-  function advanceToInterview() {
-    if (!interview) {
-      return
-    }
-
-    const target = new Date(
-      interview.scheduledAt
-    ).getTime()
-
-    updateState((previousState) =>
-      advanceDemoClock(
-        previousState,
-        (
-          target -
-          new Date(previousState.now).getTime()
-        ) / 60000
-      )
-    )
-  }
-
   function selectApplication(id: string) {
     setSelectedApplicationId(id)
     setInterviewResult('')
@@ -506,6 +485,7 @@ export default function RecruitmentPage({
       </div>
 
       {showCreateCall && (
+        <AppModal title="Nueva convocatoria" onClose={() => { setShowCreateCall(false); setError('') }} size="lg">
         <Card className="border border-accent/30 bg-surface shadow-none">
           <Card.Content className="gap-5 p-5">
 
@@ -647,6 +627,8 @@ export default function RecruitmentPage({
 
           </Card.Content>
         </Card>
+          {error && <p role="alert" className="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger">{error}</p>}
+        </AppModal>
       )}
 
       {/* Recruitment call selector */}
@@ -841,6 +823,7 @@ export default function RecruitmentPage({
       {/* Selected application */}
 
       {selectedApplication && (
+        <AppModal title="Expediente de postulación" onClose={() => { setSelectedApplicationId(null); setError('') }} size="xl">
         <Card className="border border-accent/30 bg-surface shadow-none">
           <Card.Content className="gap-5 p-5">
 
@@ -981,28 +964,11 @@ export default function RecruitmentPage({
                   'ENTREVISTA_PROGRAMADA' && (
                   <>
 
-                    <div className="space-y-3 rounded-lg bg-background p-3">
-
-                      <p className="text-xs text-muted">
-                        Reloj de demostración:{' '}
-                        {formatDateTime(state.now)}
+                    {Date.parse(state.now) < Date.parse(interview.scheduledAt) && (
+                      <p className="rounded-lg bg-background p-3 text-sm text-muted">
+                        Podés registrar el resultado a partir de {formatDateTime(interview.scheduledAt)}.
                       </p>
-
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        isDisabled={
-                          new Date(state.now).getTime() >=
-                          new Date(interview.scheduledAt).getTime()
-                        }
-                        onPress={advanceToInterview}
-                      >
-                        <Clock3 size={16} />
-                        Avanzar a la entrevista
-                      </Button>
-
-                    </div>
-
+                    )}
                     <label className="block space-y-2">
 
                       <span className="text-sm font-medium">
@@ -1166,6 +1132,7 @@ export default function RecruitmentPage({
 
           </Card.Content>
         </Card>
+        </AppModal>
       )}
 
     </section>

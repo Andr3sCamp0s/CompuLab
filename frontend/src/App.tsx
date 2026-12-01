@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useDemo } from './context/useDemo'
+import { loadIdentity, saveIdentity } from './context/demoStorage'
 
 import MainLayout from './layouts/MainLayout'
 
@@ -39,15 +41,21 @@ import LaboratoriesPage from './pages/laboratories/LaboratoriesPage'
 import IncidentsPage from './pages/laboratories/IncidentsPage'
 
 function App() {
-  const [role, setRole] = useState<Role>(
-    'support-coordinator'
-  )
+  const { state } = useDemo()
+  const [identity, setIdentity] = useState(loadIdentity)
+  const role = identity.role
+  const [activeItem, setActiveItem] = useState(() => navigation[role][0].id)
+  const assistant = state.assistants.find(item => item.userId === identity.assistantId)
+    ?? state.assistants.find(item => item.userId === profiles.assistant.id)
+    ?? state.assistants[0]
+  const profile = role === 'assistant' && assistant
+    ? { ...profiles.assistant, id: assistant.userId, name: assistant.name,
+        initials: assistant.name.split(' ').slice(0, 2).map(part => part[0]).join('') }
+    : profiles[role]
+  const currentProfiles = { ...profiles, [role]: profile }
 
-  const [activeItem, setActiveItem] = useState(
-    navigation['support-coordinator'][0].id
-  )
-
-  const profile = profiles[role]
+  useEffect(() => { saveIdentity(identity) }, [identity])
+  useEffect(() => { window.scrollTo(0, 0) }, [activeItem, role, profile.id])
 
   const navigationItems = navigation[role]
 
@@ -56,7 +64,7 @@ function App() {
   )
 
   function handleRoleChange(newRole: Role) {
-    setRole(newRole)
+    setIdentity(previous => ({ ...previous, role: newRole }))
 
     setActiveItem(
       navigation[newRole][0].id
@@ -219,7 +227,7 @@ function App() {
       case 'all-machines':
         return (
           <MachinesPage
-            key={`${role}-${activeItem}`}
+            key={`${role}-${activeItem}-${profile.id}`}
             role={role}
             profile={profile}
           />
@@ -229,7 +237,7 @@ function App() {
       case 'lab-dashboard':
         return (
           <LaboratoriesPage
-            key={`${role}-${activeItem}`}
+            key={`${role}-${activeItem}-${profile.id}`}
             role={role}
             profile={profile}
             onNavigate={handleNavigate}
@@ -270,7 +278,9 @@ function App() {
       activeItem={activeItem}
       title={currentPage?.label ?? 'Inicio'}
       role={role}
-      profiles={profiles}
+      profiles={currentProfiles}
+      assistantId={assistant?.userId ?? ''}
+      onAssistantChange={id => setIdentity(previous => ({ ...previous, assistantId: id }))}
       onNavigate={handleNavigate}
       onRoleChange={handleRoleChange}
     >

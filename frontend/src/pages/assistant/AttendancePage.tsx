@@ -1,3 +1,4 @@
+import { useToast } from '../../context/ToastContext'
 import { useState } from 'react'
 
 import { Button, Card } from '@heroui/react'
@@ -12,7 +13,6 @@ import {
   LogIn,
   LogOut,
   History,
-  Users,
 } from 'lucide-react'
 
 import type {
@@ -39,8 +39,6 @@ import {
 import {
   checkInShift,
   checkOutShift,
-  advanceAttendanceClock,
-  processAttendanceEvents,
 } from '../../services/attendance/attendanceService'
 
 import {
@@ -49,7 +47,6 @@ import {
 
 import {
   formatDate,
-  formatDateTime,
   formatTime,
   durationInMinutes,
 } from '../../utils/dates'
@@ -68,9 +65,9 @@ export default function AttendancePage({
   profile,
 }: AttendancePageProps) {
   const { state, updateState } = useDemo()
+  const notify = useToast()
 
-  const [selectedUserId, setSelectedUserId] =
-    useState(profile.id)
+  const selectedUserId = profile.id
 
   const [error, setError] = useState('')
 
@@ -192,6 +189,8 @@ export default function AttendancePage({
       return
     }
 
+    notify("Entrada registrada.")
+
     updateState((previousState) => {
       const latestResult = checkInShift(
         previousState,
@@ -227,6 +226,8 @@ export default function AttendancePage({
       return
     }
 
+    notify("Salida registrada.")
+
     updateState((previousState) => {
       const latestResult = checkOutShift(
         previousState,
@@ -236,44 +237,6 @@ export default function AttendancePage({
       return latestResult.ok
         ? latestResult.state
         : previousState
-    })
-  }
-
-  function handleAdvanceClock(
-    minutes: number
-  ) {
-    setError('')
-
-    updateState((previousState) =>
-      advanceAttendanceClock(
-        previousState,
-        minutes
-      )
-    )
-  }
-
-  function handleAdvanceToShift() {
-    if (!nextShift) {
-      return
-    }
-
-    const target = new Date(
-      nextShift.startAt
-    ).getTime()
-
-    updateState((previousState) => {
-      const minutes =
-        (
-          target -
-          new Date(
-            previousState.now
-          ).getTime()
-        ) / 60000
-
-      return advanceAttendanceClock(
-        previousState,
-        minutes
-      )
     })
   }
 
@@ -299,81 +262,6 @@ export default function AttendancePage({
         title="Mi jornada"
         description="Consultá tus turnos y registrá tus horas de trabajo."
       />
-
-      {/* Demonstration identity */}
-
-      <Card className="border border-border bg-surface shadow-none">
-
-        <Card.Content className="gap-4 p-5">
-
-          <div className="flex items-start gap-3">
-
-            <Users
-              size={22}
-              className="shrink-0 text-accent"
-            />
-
-            <div>
-
-              <h2 className="font-semibold">
-                Perfil de demostración
-              </h2>
-
-              <p className="mt-1 text-xs leading-relaxed text-muted">
-                Permite simular diferentes asistentes
-                sin modificar los datos originales.
-                No representa autenticación real.
-              </p>
-
-            </div>
-
-          </div>
-
-          <select
-            aria-label="Asistente de demostración"
-            value={selectedUserId}
-            onChange={(event) => {
-              setSelectedUserId(
-                event.target.value
-              )
-              setError('')
-            }}
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm"
-          >
-
-            {state.assistants.map((item) => (
-              <option
-                key={item.id}
-                value={item.userId}
-              >
-                {item.name}
-                {' · Categoría '}
-                {item.category}
-                {item.status === 'INACTIVO'
-                  ? ' · Inactivo'
-                  : ''}
-              </option>
-            ))}
-
-          </select>
-
-          {assistant && (
-            <div className="flex items-center justify-between">
-
-              <span className="text-sm font-medium">
-                {assistant.name}
-              </span>
-
-              <StatusChip
-                status={assistant.status}
-              />
-
-            </div>
-          )}
-
-        </Card.Content>
-
-      </Card>
 
       {/* Weekly indicators */}
 
@@ -411,74 +299,6 @@ export default function AttendancePage({
         />
 
       </div>
-
-      {/* Shared demonstration clock */}
-
-      <Card className="border border-border bg-surface shadow-none">
-
-        <Card.Content className="gap-4 p-5">
-
-          <div>
-
-            <h2 className="font-semibold">
-              Reloj de demostración
-            </h2>
-
-            <p className="mt-2 text-sm capitalize">
-              {formatDateTime(state.now)}
-            </p>
-
-            <p className="mt-1 text-xs text-muted">
-              El reloj es compartido por todos
-              los módulos de CompuLab.
-            </p>
-
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-
-            {[5, 15, 30, 60].map(
-              (minutes) => (
-                <Button
-                  key={minutes}
-                  variant="outline"
-                  size="sm"
-                  onPress={() =>
-                    handleAdvanceClock(minutes)
-                  }
-                >
-                  +{minutes} min
-                </Button>
-              )
-            )}
-
-            {nextShift && !openAttendance && (
-              <Button
-                variant="outline"
-                size="sm"
-                onPress={handleAdvanceToShift}
-              >
-                Avanzar al próximo turno
-              </Button>
-            )}
-
-            <Button
-              variant="outline"
-              size="sm"
-              onPress={() =>
-                updateState(
-                  processAttendanceEvents
-                )
-              }
-            >
-              Procesar incidencias
-            </Button>
-
-          </div>
-
-        </Card.Content>
-
-      </Card>
 
       {/* Error feedback */}
 

@@ -1,3 +1,4 @@
+import { useToast } from '../../context/ToastContext'
 import OperationalNotices from '../../components/common/OperationalNotices'
 import { useState } from 'react'
 
@@ -47,14 +48,11 @@ import {
 import {
   checkInReservation,
   checkOutReservation,
-  advanceReservationClock,
   getCheckInDeadline,
-  processReservationEvents,
 } from '../../services/reservations/reservationLifecycleService'
 
 import {
   formatDate,
-  formatDateTime,
   formatTime,
   durationInMinutes,
   formatWeekLabel,
@@ -99,6 +97,7 @@ export default function MyReservationsPage({
   onNavigate,
 }: MyReservationsPageProps) {
   const { state, updateState } = useDemo()
+  const notify = useToast()
 
   const [historyFilter, setHistoryFilter] =
     useState<ReservationFilter>('all')
@@ -188,6 +187,8 @@ export default function MyReservationsPage({
       return
     }
 
+    notify("Llegada registrada.")
+
     updateState((previousState) => {
       const latestResult = checkInReservation(
         previousState,
@@ -219,6 +220,8 @@ export default function MyReservationsPage({
       return
     }
 
+    notify("Uso finalizado.")
+
     updateState((previousState) => {
       const latestResult = checkOutReservation(
         previousState,
@@ -229,23 +232,6 @@ export default function MyReservationsPage({
         ? latestResult.state
         : previousState
     })
-  }
-
-  function handleAdvanceClock(minutes: number) {
-    setError('')
-
-    updateState((previousState) =>
-      advanceReservationClock(
-        previousState,
-        minutes
-      )
-    )
-  }
-
-  function handleProcessEvents() {
-    setError('')
-
-    updateState(processReservationEvents)
   }
 
   // Simulated role access
@@ -322,99 +308,6 @@ export default function MyReservationsPage({
         />
 
       </div>
-
-      {/* Demonstration clock */}
-
-      <Card className="border border-border bg-surface shadow-none">
-
-        <Card.Content className="gap-4 p-5">
-
-          <div className="flex items-start gap-3">
-
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-
-              <CalendarClock
-                size={23}
-                aria-hidden="true"
-              />
-
-            </div>
-
-            <div>
-
-              <h2 className="font-semibold">
-                Reloj de demostración
-              </h2>
-
-              <p className="mt-1 text-sm capitalize text-foreground">
-                {formatDateTime(state.now)}
-              </p>
-
-              <p className="mt-2 text-xs leading-relaxed text-muted">
-                Estos controles pertenecen al prototipo
-                y permiten simular el paso del tiempo.
-                La fecha se comparte con los demás módulos.
-              </p>
-
-            </div>
-
-          </div>
-
-          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-
-            <Button
-              size="sm"
-              variant="outline"
-              onPress={() =>
-                handleAdvanceClock(5)
-              }
-            >
-              +5 minutos
-            </Button>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onPress={() =>
-                handleAdvanceClock(15)
-              }
-            >
-              +15 minutos
-            </Button>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onPress={() =>
-                handleAdvanceClock(30)
-              }
-            >
-              +30 minutos
-            </Button>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onPress={() =>
-                handleAdvanceClock(60)
-              }
-            >
-              +1 hora
-            </Button>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onPress={handleProcessEvents}
-            >
-              Procesar incidencias
-            </Button>
-
-          </div>
-
-        </Card.Content>
-
-      </Card>
 
       {/* Error feedback */}
 

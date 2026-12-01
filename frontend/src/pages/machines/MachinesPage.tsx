@@ -1,3 +1,5 @@
+import { useToast } from '../../context/ToastContext'
+import AppModal from '../../components/common/AppModal'
 import { useState } from 'react'
 
 import { Button, Card } from '@heroui/react'
@@ -79,8 +81,9 @@ export default function MachinesPage({
   profile,
 }: MachinesPageProps) {
   const { state, updateState } = useDemo()
+  const notify = useToast()
 
-  const [selectedUserId, setSelectedUserId] = useState(profile.id)
+  const selectedUserId = profile.id
   const actorId = role === 'assistant' ? selectedUserId : profile.id
 
   const [campusId, setCampusId] =
@@ -336,6 +339,7 @@ export default function MachinesPage({
         : previousState
     })
 
+    notify(pendingOperation === 'failure' ? 'Avería registrada.' : 'Reparación registrada.')
     setPendingOperation(null)
   }
 
@@ -365,37 +369,6 @@ export default function MachinesPage({
         title="Gestión de máquinas"
         description="Consultá el estado de los equipos y administrá las incidencias de los laboratorios."
       />
-
-      {role === 'assistant' && (
-        <Card className="border border-border bg-surface shadow-none">
-          <Card.Content className="gap-3 p-5">
-            <label className="space-y-2">
-              <span className="text-sm font-semibold">Asistente de demostración</span>
-              <select
-                value={selectedUserId}
-                className={inputClassName}
-                onChange={(event) => {
-                  setSelectedUserId(event.target.value)
-                  setCampusId('all')
-                  setLaboratoryId('all')
-                  setFeedback(null)
-                  clearSelection()
-                }}
-              >
-                {state.assistants.map(assistant => (
-                  <option key={assistant.id} value={assistant.userId}>
-                    {assistant.name}{assistant.status === 'INACTIVO' ? ' · Inactivo' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="text-xs text-muted">
-              El reporte requiere un turno en curso y una entrada registrada.
-              La identidad seleccionada es local a esta pantalla.
-            </p>
-          </Card.Content>
-        </Card>
-      )}
 
       {/* Operation feedback */}
 
@@ -836,6 +809,7 @@ export default function MachinesPage({
       {/* Selected machine */}
 
       {selectedMachine && (
+        <AppModal title="Detalle de máquina" onClose={clearSelection} size="xl">
         <Card className="border border-accent/30 bg-surface shadow-none">
 
           <Card.Content className="gap-5 p-5 sm:p-6">
@@ -1159,6 +1133,9 @@ export default function MachinesPage({
           </Card.Content>
 
         </Card>
+          {error && <p role="alert" className="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger">{error}</p>}
+          {feedbackConfirmed && feedback?.machineId === selectedMachine.id && <p role="status" className="mt-3 rounded-lg bg-success/10 p-3 text-sm text-success">{feedback.expectedStatus === 'FUERA_DE_SERVICIO' ? `Avería registrada. ${feedback.affectedReservationIds.length} reservas canceladas.` : 'Reparación registrada correctamente.'}</p>}
+        </AppModal>
       )}
 
     </section>

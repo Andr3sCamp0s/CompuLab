@@ -111,7 +111,7 @@ export default function SupportDashboard({
           size="sm"
         >
           <Chip.Label>
-            Fecha simulada
+            Fecha de referencia
           </Chip.Label>
         </Chip>
 

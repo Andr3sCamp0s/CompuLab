@@ -1,3 +1,4 @@
+import { useToast } from '../../context/ToastContext'
 import { useState } from 'react'
 
 import { Button, Card } from '@heroui/react'
@@ -72,6 +73,7 @@ export default function ReserveMachinePage({
   onNavigate,
 }: ReserveMachinePageProps) {
   const { state, updateState } = useDemo()
+  const notify = useToast()
 
   // Reservation form
 
@@ -296,6 +298,7 @@ export default function ReserveMachinePage({
       return
     }
 
+    notify("Reserva registrada correctamente.")
     setPendingReservationId(input.reservationId)
 
     updateState((previousState) => {

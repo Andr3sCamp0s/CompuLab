@@ -1,3 +1,5 @@
+import { useToast } from '../../context/ToastContext'
+import AppModal from '../../components/common/AppModal'
 import { useState } from 'react'
 
 import { Button, Card } from '@heroui/react'
@@ -6,7 +8,6 @@ import {
   Wallet,
   Users,
   Clock3,
-  CalendarClock,
   AlertTriangle,
   CalendarDays,
   Download,
@@ -15,7 +16,6 @@ import {
   History,
   CheckCircle2,
   Eye,
-  ArrowRight,
   X,
   FileSpreadsheet,
 } from 'lucide-react'
@@ -45,7 +45,6 @@ import {
 import {
   getPreviousPaymentPeriod,
   getCurrentPaymentPeriod,
-  getPaymentPeriodRange,
   isValidPaymentPeriod,
   getMonthlyClosure,
   getMonthlyClosures,
@@ -57,10 +56,6 @@ import {
 import {
   createPaymentExport,
 } from '../../services/payments/paymentExporter'
-
-import {
-  advanceReservationClock,
-} from '../../services/reservations/reservationLifecycleService'
 
 import {
   formatDateTime,
@@ -86,6 +81,7 @@ export default function PaymentsPage({
   profile,
 }: PaymentsPageProps) {
   const { state, updateState } = useDemo()
+  const notify = useToast()
 
   // Period selection
 
@@ -243,16 +239,6 @@ export default function PaymentsPage({
         )
       : null
 
-  // Calculate the next first day of the month.
-
-  const nextClosureTime =
-    currentPeriod
-      ? getPaymentPeriodRange(
-          currentPeriod.year,
-          currentPeriod.month
-        ).end
-      : null
-
   // Reset temporary feedback when changing periods.
 
   function handlePeriodChange(value: string) {
@@ -283,48 +269,7 @@ export default function PaymentsPage({
     )
   }
 
-  // Advance the shared demonstration clock.
 
-  function handleAdvanceToClosure() {
-    if (
-      nextClosureTime === null ||
-      nextClosureTime <= now
-    ) {
-      return
-    }
-
-    const minutes =
-      (nextClosureTime - now) / 60000
-
-    updateState((previousState) => {
-      const previousTime =
-        new Date(previousState.now).getTime()
-
-      const remainingMinutes =
-        (nextClosureTime - previousTime) /
-        60000
-
-      return remainingMinutes > 0
-        ? advanceReservationClock(
-            previousState,
-            remainingMinutes
-          )
-        : previousState
-    })
-
-    if (currentPeriod) {
-      handlePeriodChange(
-        createPeriodKey(
-          currentPeriod.year,
-          currentPeriod.month
-        )
-      )
-    }
-
-    // The calculated minutes are based on
-    // the shared demonstration clock.
-    void minutes
-  }
 
   // Close the selected payment period.
 
@@ -356,6 +301,7 @@ export default function PaymentsPage({
       return
     }
 
+    notify("Cierre mensual registrado correctamente.")
     setPendingClosureId(closureId)
 
     updateState((previousState) => {
@@ -421,9 +367,9 @@ export default function PaymentsPage({
         description="Calculá, revisá y cerrá los pagos de los asistentes estudiantiles."
       />
 
-      {/* Period and demonstration clock */}
+      {/* Period selection */}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
 
         <Card className="border border-border bg-surface shadow-none">
 
@@ -514,68 +460,6 @@ export default function PaymentsPage({
               </Button>
 
             </div>
-
-          </Card.Content>
-
-        </Card>
-
-        <Card className="border border-border bg-surface shadow-none">
-
-          <Card.Content className="gap-4 p-5">
-
-            <div className="flex items-start gap-3">
-
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-
-                <CalendarClock
-                  size={22}
-                  aria-hidden="true"
-                />
-
-              </div>
-
-              <div>
-
-                <h2 className="font-semibold">
-                  Reloj de demostración
-                </h2>
-
-                <p className="mt-1 text-sm capitalize">
-                  {validClock
-                    ? formatDateTime(state.now)
-                    : 'Fecha inválida'}
-                </p>
-
-              </div>
-
-            </div>
-
-            <p className="text-xs leading-relaxed text-muted">
-              Avanzá el reloj para simular el cierre
-              del mes actual. Este cambio afecta a
-              todos los módulos del prototipo.
-            </p>
-
-            <Button
-              variant="outline"
-              isDisabled={
-                nextClosureTime === null
-              }
-              onPress={handleAdvanceToClosure}
-            >
-              <CalendarClock size={17} />
-
-              {nextClosureTime !== null
-                ? `Avanzar al ${formatDate(
-                    new Date(
-                      nextClosureTime
-                    ).toISOString()
-                  )}`
-                : 'Fecha no disponible'}
-
-              <ArrowRight size={16} />
-
-            </Button>
 
           </Card.Content>
 
@@ -987,6 +871,7 @@ export default function PaymentsPage({
               )}
 
               {confirmClosure && !isClosed && (
+        <AppModal title="Cierre mensual" onClose={() => { setConfirmClosure(false); setError('') }} size="sm">
                 <div className="space-y-4 rounded-xl border border-warning/30 bg-warning/5 p-4">
 
                   <div className="flex items-start gap-3">
@@ -1053,6 +938,8 @@ export default function PaymentsPage({
                   </div>
 
                 </div>
+                  {error && <p role="alert" className="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger">{error}</p>}
+        </AppModal>
               )}
 
               <div className="flex flex-wrap justify-end gap-3">
@@ -1106,6 +993,7 @@ export default function PaymentsPage({
               </div>
 
               {showCSV && paymentExport && (
+        <AppModal title="Vista previa del CSV" onClose={() => setShowCSV(false)} size="xl">
                 <div className="min-w-0 space-y-3 rounded-xl border border-border bg-background p-4">
 
                   <div className="flex items-center gap-2 text-sm font-medium">
@@ -1128,6 +1016,7 @@ export default function PaymentsPage({
                   </pre>
 
                 </div>
+        </AppModal>
               )}
 
             </Card.Content>

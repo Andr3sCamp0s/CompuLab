@@ -1,3 +1,4 @@
+import { useToast } from '../../context/ToastContext'
 import { useState } from 'react'
 import { PAYMENT_RULES } from '../../domain/payments'
 
@@ -122,6 +123,7 @@ export default function PoliciesPage({
   profile,
 }: PoliciesPageProps) {
   const { state, updateState } = useDemo()
+  const notify = useToast()
 
   const minimumDate = getLocalDateKey(
     addDays(state.now, 1)
@@ -245,6 +247,7 @@ export default function PoliciesPage({
         'La nueva tarifa fue registrada correctamente.',
     })
 
+    notify('Nueva tarifa registrada.')
     setHourlyRate('')
   }
 
@@ -295,6 +298,7 @@ export default function PoliciesPage({
         : previousState
     })
 
+    notify('Nueva política de recargo registrada.')
     setFeedback({
       kind: 'policy',
       id: result.configuration.id,
@@ -403,7 +407,7 @@ export default function PoliciesPage({
           </p>
 
           <p className="mt-2 text-xs text-muted">
-            Reloj de demostración:{' '}
+            Fecha de referencia:{' '}
             {formatDateTime(state.now)}
           </p>
 

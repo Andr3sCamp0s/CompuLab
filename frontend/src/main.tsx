@@ -6,11 +6,12 @@ import './index.css'
 
 import App from './App'
 import DemoProvider from './context/DemoProvider'
+import ToastProvider from './context/ToastProvider'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <DemoProvider>
-      <App />
+      <ToastProvider><App /></ToastProvider>
     </DemoProvider>
   </StrictMode>,
 )

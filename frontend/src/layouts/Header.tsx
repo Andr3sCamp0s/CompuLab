@@ -1,3 +1,4 @@
+import { useDemo } from '../context/useDemo'
 import { UserRound, ChevronDown, Menu } from 'lucide-react'
 import type { Role, Profile } from '../domain/roles'
 
@@ -6,6 +7,8 @@ type HeaderProps = {
   role: Role
   profiles: Record<Role, Profile>
   onRoleChange: (role: Role) => void
+  assistantId: string
+  onAssistantChange: (id: string) => void
   onMenuOpen: () => void
 }
 
@@ -14,9 +17,12 @@ export default function Header({
   role,
   profiles,
   onRoleChange,
+  assistantId,
+  onAssistantChange,
   onMenuOpen,
 }: HeaderProps) {
   const profile = profiles[role]
+  const { state } = useDemo()
 
   return (
     <header className="flex min-h-20 flex-wrap items-center justify-between gap-4 border-b border-border bg-surface px-4 py-4 lg:px-8">
@@ -56,7 +62,7 @@ export default function Header({
             htmlFor="role-selector"
             className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted"
           >
-            Perfil de demostración
+            Perfil
           </label>
 
           <div className="relative">
@@ -88,6 +94,16 @@ export default function Header({
             />
           </div>
         </div>
+
+        {role === 'assistant' && (
+          <label className="block text-xs font-medium text-muted">
+            Asistente
+            <select value={assistantId} onChange={event => onAssistantChange(event.target.value)}
+              className="mt-1 block min-h-12 max-w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground">
+              {state.assistants.map(item => <option key={item.id} value={item.userId}>{item.name}</option>)}
+            </select>
+          </label>
+        )}
 
         {/* User profile */}
         <div className="hidden items-center gap-3 border-l border-border pl-4 sm:flex">

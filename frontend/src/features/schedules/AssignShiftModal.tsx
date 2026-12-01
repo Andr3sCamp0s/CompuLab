@@ -617,14 +617,13 @@ export default function AssignShiftModal({
                 />
 
                 <span className="text-sm text-foreground">
-                  Simular aceptación explícita del asistente.
+                  Confirmar aceptación explícita del asistente.
                 </span>
 
               </label>
 
               <p className="text-xs leading-relaxed text-muted">
-                Esta confirmación representa una aceptación previa
-                del asistente dentro del escenario de demostración.
+                Confirmá únicamente si el asistente aceptó previamente el horario excepcional.
               </p>
 
             </div>

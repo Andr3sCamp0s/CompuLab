@@ -94,12 +94,12 @@ export default function Sidebar({
           />
 
           <span className="text-xs font-medium">
-            Modo demostración
+            Gestión de laboratorios
           </span>
         </div>
 
         <p className="mt-1 text-xs text-muted">
-          Proyecto académico · CompuLab
+          CompuLab · TEC
         </p>
       </div>
 
