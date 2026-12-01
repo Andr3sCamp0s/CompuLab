@@ -1,3 +1,4 @@
+import type { Navigate } from '../../domain/navigation'
 import { useState } from 'react'
 import { Card, Button, Chip } from '@heroui/react'
 
@@ -32,7 +33,7 @@ import {
 } from '../../utils/dates'
 
 type SupportDashboardProps = {
-  onNavigate: (id: string) => void
+  onNavigate: Navigate
 }
 
 export default function SupportDashboard({
@@ -157,6 +158,120 @@ export default function SupportDashboard({
 
       </div>
 
+      {/* Schedule incidents */}
+
+      <Card className="border border-border bg-surface shadow-none">
+
+        <Card.Content className="gap-4 p-5">
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+
+            <div>
+              <h2 className="font-semibold text-foreground">
+                Requieren atención
+              </h2>
+
+              <p className="mt-1 text-sm text-muted">
+                Incidencias de horarios de la semana actual.
+              </p>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onPress={() =>
+                onNavigate('all-schedules', { campusId })
+              }
+            >
+              Ver horarios
+              <ArrowRight size={15} />
+            </Button>
+
+          </div>
+
+          {stats.incidents.length === 0 ? (
+
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border py-10 text-center">
+
+              <CheckCircle2
+                size={28}
+                className="text-success"
+                aria-hidden="true"
+              />
+
+              <p className="font-medium text-foreground">
+                No hay incidencias de horario
+              </p>
+
+              <p className="text-sm text-muted">
+                No se encontraron turnos sin asignar o no cubiertos esta semana.
+              </p>
+
+            </div>
+
+          ) : (
+
+            <div className="divide-y divide-border">
+
+              {stats.incidents.map((shift) => {
+                const laboratory =
+                  state.laboratories.find(
+                    (item) =>
+                      item.id === shift.laboratoryId
+                  )
+
+                return (
+                  <div
+                    key={shift.id}
+                    className="flex flex-wrap items-center gap-3 py-4"
+                  >
+
+                    <div
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
+                        shift.status === 'NO_CUBIERTO'
+                          ? 'bg-danger/10 text-danger'
+                          : 'bg-warning/10 text-warning'
+                      }`}
+                    >
+
+                      <AlertTriangle
+                        size={20}
+                        aria-hidden="true"
+                      />
+
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+
+                      <p className="text-sm font-semibold text-foreground">
+                        {laboratory?.name ??
+                          'Laboratorio'}
+                      </p>
+
+                      <p className="mt-1 text-xs text-muted">
+                        {formatDate(shift.startAt)}
+                        {' · '}
+                        {formatTime(shift.startAt)}
+                        {' – '}
+                        {formatTime(shift.endAt)}
+                      </p>
+
+                    </div>
+
+                    <StatusChip status={shift.status} />
+
+                  </div>
+                )
+              })}
+
+            </div>
+
+          )}
+
+        </Card.Content>
+
+      </Card>
+
       {/* Chart and laboratory status */}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
@@ -254,7 +369,7 @@ export default function SupportDashboard({
             <Button
               variant="outline"
               onPress={() =>
-                onNavigate('laboratories')
+                onNavigate('laboratories', { campusId })
               }
             >
               Ver laboratorios
@@ -266,120 +381,6 @@ export default function SupportDashboard({
         </Card>
 
       </div>
-
-      {/* Schedule incidents */}
-
-      <Card className="border border-border bg-surface shadow-none">
-
-        <Card.Content className="gap-4 p-5">
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-
-            <div>
-              <h2 className="font-semibold text-foreground">
-                Requieren atención
-              </h2>
-
-              <p className="mt-1 text-sm text-muted">
-                Incidencias de horarios de la semana actual.
-              </p>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onPress={() =>
-                onNavigate('all-schedules')
-              }
-            >
-              Ver horarios
-              <ArrowRight size={15} />
-            </Button>
-
-          </div>
-
-          {stats.incidents.length === 0 ? (
-
-            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border py-10 text-center">
-
-              <CheckCircle2
-                size={28}
-                className="text-success"
-                aria-hidden="true"
-              />
-
-              <p className="font-medium text-foreground">
-                No hay incidencias de horario
-              </p>
-
-              <p className="text-sm text-muted">
-                No se encontraron turnos sin asignar o no cubiertos esta semana.
-              </p>
-
-            </div>
-
-          ) : (
-
-            <div className="divide-y divide-border">
-
-              {stats.incidents.map((shift) => {
-                const laboratory =
-                  state.laboratories.find(
-                    (item) =>
-                      item.id === shift.laboratoryId
-                  )
-
-                return (
-                  <div
-                    key={shift.id}
-                    className="flex flex-wrap items-center gap-3 py-4"
-                  >
-
-                    <div
-                      className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
-                        shift.status === 'NO_CUBIERTO'
-                          ? 'bg-danger/10 text-danger'
-                          : 'bg-warning/10 text-warning'
-                      }`}
-                    >
-
-                      <AlertTriangle
-                        size={20}
-                        aria-hidden="true"
-                      />
-
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-
-                      <p className="text-sm font-semibold text-foreground">
-                        {laboratory?.name ??
-                          'Laboratorio'}
-                      </p>
-
-                      <p className="mt-1 text-xs text-muted">
-                        {formatDate(shift.startAt)}
-                        {' · '}
-                        {formatTime(shift.startAt)}
-                        {' – '}
-                        {formatTime(shift.endAt)}
-                      </p>
-
-                    </div>
-
-                    <StatusChip status={shift.status} />
-
-                  </div>
-                )
-              })}
-
-            </div>
-
-          )}
-
-        </Card.Content>
-
-      </Card>
 
     </section>
   )

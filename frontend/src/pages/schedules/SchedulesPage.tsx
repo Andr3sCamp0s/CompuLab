@@ -1,3 +1,4 @@
+import type { NavigationContext } from '../../domain/navigation'
 import { useToast } from '../../context/ToastContext'
 import AppModal from '../../components/common/AppModal'
 import { useState } from 'react'
@@ -46,6 +47,7 @@ import {
 type SchedulesPageProps = {
   role: Role
   profile: Profile
+  initialContext?: NavigationContext
 }
 
 const selectClassName =
@@ -54,16 +56,17 @@ const selectClassName =
 export default function SchedulesPage({
   role,
   profile,
+  initialContext,
 }: SchedulesPageProps) {
   const { state } = useDemo()
   const notify = useToast()
 
-  const [weekOffset, setWeekOffset] = useState(0)
+  const [weekOffset, setWeekOffset] = useState(initialContext?.weekOffset ?? 0)
 
-  const [campusId, setCampusId] = useState('all')
+  const [campusId, setCampusId] = useState(initialContext?.campusId ?? 'all')
 
   const [laboratoryId, setLaboratoryId] =
-    useState('all')
+    useState(initialContext?.laboratoryId ?? 'all')
 
   const [selectedShiftId, setSelectedShiftId] =
     useState<string | null>(null)

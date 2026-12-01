@@ -32,12 +32,12 @@ export default function AppModal({ title, onClose, children, size = 'lg' }: AppM
       ref={ref}
       aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); onClose() }}
-      className={`fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] ${widths[size]} overflow-hidden rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/40`}
+      className={`app-modal fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] ${widths[size]} overflow-hidden rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/40`}
     >
       <div className="flex max-h-[90dvh] flex-col">
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
           <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
-          <button type="button" aria-label="Cerrar ventana" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-background focus-visible:outline-2 focus-visible:outline-accent">
+          <button type="button" aria-label="Cerrar ventana" onClick={onClose} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-muted hover:bg-background focus-visible:outline-2 focus-visible:outline-accent">
             <X size={20} />
           </button>
         </header>

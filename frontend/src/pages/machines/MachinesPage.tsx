@@ -1,3 +1,4 @@
+import type { NavigationContext } from '../../domain/navigation'
 import { useToast } from '../../context/ToastContext'
 import AppModal from '../../components/common/AppModal'
 import { useState } from 'react'
@@ -57,6 +58,7 @@ import {
 type MachinesPageProps = {
   role: Role
   profile: Profile
+  initialContext?: NavigationContext
 }
 
 type MachineFilter =
@@ -79,6 +81,7 @@ const inputClassName =
 export default function MachinesPage({
   role,
   profile,
+  initialContext,
 }: MachinesPageProps) {
   const { state, updateState } = useDemo()
   const notify = useToast()
@@ -87,10 +90,10 @@ export default function MachinesPage({
   const actorId = role === 'assistant' ? selectedUserId : profile.id
 
   const [campusId, setCampusId] =
-    useState('all')
+    useState(initialContext?.campusId ?? 'all')
 
   const [laboratoryId, setLaboratoryId] =
-    useState('all')
+    useState(initialContext?.laboratoryId ?? 'all')
 
   const [statusFilter, setStatusFilter] =
     useState<MachineFilter>('all')

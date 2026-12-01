@@ -264,54 +264,14 @@ export default function StudentDashboard({
           <Button
             variant="primary"
             onPress={() =>
-              onNavigate('reserve-machine')
+              onNavigate(activeReservations.length > 0 ? 'my-reservations' : 'reserve-machine')
             }
           >
             <Monitor size={18} />
-            Reservar máquina
+            {activeReservations.length > 0 ? 'Consultar mi reserva' : 'Reservar máquina'}
           </Button>
         }
       />
-
-      {/* General indicators */}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
-        <StatCard
-          label="Cuota semanal utilizada"
-          value={`${formatWorkedHours(usedMinutes)} / ${maximumMinutes / 60} h`}
-          description="Tiempo reservado esta semana"
-          icon={Clock3}
-          tone={
-            remainingMinutes === 0
-              ? 'warning'
-              : 'primary'
-          }
-        />
-
-        <StatCard
-          label="Reservas activas"
-          value={activeReservations.length}
-          description="Pendientes o en uso"
-          icon={CalendarCheck}
-        />
-
-        <StatCard
-          label="Laboratorios abiertos"
-          value={`${openLaboratories.length} / ${laboratoryOverviews.length}`}
-          description="Con cobertura efectiva actual"
-          icon={Building2}
-          tone="success"
-        />
-
-        <StatCard
-          label="Convocatorias abiertas"
-          value={openCalls.length}
-          description={`${availableCalls.length} disponibles para postularte`}
-          icon={GraduationCap}
-        />
-
-      </div>
 
       {/* Cancellation notices */}
 
@@ -627,6 +587,46 @@ export default function StudentDashboard({
           </Card.Content>
 
         </Card>
+
+      </div>
+
+      {/* General indicators */}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+
+        <StatCard
+          label="Cuota semanal utilizada"
+          value={`${formatWorkedHours(usedMinutes)} / ${maximumMinutes / 60} h`}
+          description="Tiempo reservado esta semana"
+          icon={Clock3}
+          tone={
+            remainingMinutes === 0
+              ? 'warning'
+              : 'primary'
+          }
+        />
+
+        <StatCard
+          label="Reservas activas"
+          value={activeReservations.length}
+          description="Pendientes o en uso"
+          icon={CalendarCheck}
+        />
+
+        <StatCard
+          label="Laboratorios abiertos"
+          value={`${openLaboratories.length} / ${laboratoryOverviews.length}`}
+          description="Con cobertura efectiva actual"
+          icon={Building2}
+          tone="success"
+        />
+
+        <StatCard
+          label="Convocatorias abiertas"
+          value={openCalls.length}
+          description={`${availableCalls.length} disponibles para postularte`}
+          icon={GraduationCap}
+        />
 
       </div>
 

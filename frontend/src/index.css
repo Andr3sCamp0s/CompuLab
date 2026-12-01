@@ -86,3 +86,8 @@ body {
 body:has(.mobile-navigation[open]) {
   overflow: hidden;
 }
+/* Keep the workspace stationary while a modal is open. */
+body:has(.app-modal[open]) { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

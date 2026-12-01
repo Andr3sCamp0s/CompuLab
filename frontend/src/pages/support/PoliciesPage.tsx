@@ -1,3 +1,4 @@
+import AppModal from '../../components/common/AppModal'
 import { useToast } from '../../context/ToastContext'
 import { useState } from 'react'
 import { PAYMENT_RULES } from '../../domain/payments'
@@ -147,6 +148,8 @@ export default function PoliciesPage({
       state.now
     )
 
+  const [form, setForm] = useState<'rate' | 'policy' | null>(null)
+
   // Rate form.
 
   const [category, setCategory] =
@@ -249,6 +252,7 @@ export default function PoliciesPage({
 
     notify('Nueva tarifa registrada.')
     setHourlyRate('')
+    setForm(null)
   }
 
   function handleRegisterPolicy() {
@@ -305,6 +309,7 @@ export default function PoliciesPage({
       message:
         'La nueva política de recargo fue registrada correctamente.',
     })
+    setForm(null)
   }
 
   if (role !== 'support-coordinator') {
@@ -448,36 +453,15 @@ export default function PoliciesPage({
         </div>
       )}
 
-      {/* Registration forms */}
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-
-        {/* New rate */}
-
-        <Card className="border border-border bg-surface shadow-none">
-
-          <Card.Content className="gap-5 p-5">
-
-            <div className="flex items-start gap-3">
-
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                <Wallet size={23} />
-              </div>
-
-              <div>
-
-                <h2 className="text-lg font-semibold">
-                  Registrar tarifa
-                </h2>
-
-                <p className="mt-1 text-sm text-muted">
-                  Definí un nuevo monto por hora.
-                </p>
-
-              </div>
-
-            </div>
-
+      <div className="flex flex-wrap gap-3">
+        <Button variant="primary" onPress={() => { setRateError(''); setHourlyRate(''); setRateDate(minimumDate); setForm('rate') }}>
+          <Plus size={18} /> Nueva tarifa
+        </Button>
+        <Button variant="outline" onPress={() => { setPolicyError(''); setPercentage(String(currentPolicy?.percentage ?? 25)); setPolicyDate(minimumDate); setForm('policy') }}>
+          <Settings2 size={18} /> Nuevo recargo
+        </Button>
+      </div>
+      {form === 'rate' && <AppModal title="Registrar tarifa" onClose={() => setForm(null)}>
             <form
               className="space-y-4"
               onSubmit={(event) => {
@@ -574,6 +558,7 @@ export default function PoliciesPage({
                 </p>
               )}
 
+              <Button type="button" variant="outline" className="w-full" onPress={() => setForm(null)}>Cancelar</Button>
               <Button
                 type="submit"
                 variant="primary"
@@ -584,37 +569,8 @@ export default function PoliciesPage({
               </Button>
 
             </form>
-
-          </Card.Content>
-
-        </Card>
-
-        {/* New surcharge policy */}
-
-        <Card className="border border-border bg-surface shadow-none">
-
-          <Card.Content className="gap-5 p-5">
-
-            <div className="flex items-start gap-3">
-
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                <Settings2 size={23} />
-              </div>
-
-              <div>
-
-                <h2 className="text-lg font-semibold">
-                  Registrar política de recargo
-                </h2>
-
-                <p className="mt-1 text-sm text-muted">
-                  Configurá las condiciones del pago adicional.
-                </p>
-
-              </div>
-
-            </div>
-
+      </AppModal>}
+      {form === 'policy' && <AppModal title="Registrar política de recargo" onClose={() => setForm(null)}>
             <form
               className="space-y-4"
               onSubmit={(event) => {
@@ -694,6 +650,7 @@ export default function PoliciesPage({
                 </p>
               )}
 
+              <Button type="button" variant="outline" className="w-full" onPress={() => setForm(null)}>Cancelar</Button>
               <Button
                 type="submit"
                 variant="primary"
@@ -704,12 +661,7 @@ export default function PoliciesPage({
               </Button>
 
             </form>
-
-          </Card.Content>
-
-        </Card>
-
-      </div>
+      </AppModal>}
 
       {/* Rate history */}
 

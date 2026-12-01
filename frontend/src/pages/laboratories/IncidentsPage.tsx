@@ -1,3 +1,4 @@
+import type { NavigationContext, Navigate } from '../../domain/navigation'
 import OperationalNotices from '../../components/common/OperationalNotices'
 import { useState } from 'react'
 import { Button, Card } from '@heroui/react'
@@ -47,7 +48,8 @@ import {
 type IncidentsPageProps = {
   role: Role
   profile: Profile
-  onNavigate: (id: string) => void
+  initialContext?: NavigationContext
+  onNavigate: Navigate
 }
 
 const incidentConfig = {
@@ -97,12 +99,13 @@ const selectClassName =
 export default function IncidentsPage({
   role,
   profile,
+  initialContext,
   onNavigate,
 }: IncidentsPageProps) {
   const { state } = useDemo()
 
   const [weekOffset, setWeekOffset] =
-    useState(0)
+    useState(initialContext?.weekOffset ?? 0)
 
   const [typeFilter, setTypeFilter] =
     useState<IncidentFilter>('all')
@@ -111,7 +114,7 @@ export default function IncidentsPage({
     useState<SeverityFilter>('all')
 
   const [laboratoryId, setLaboratoryId] =
-    useState('all')
+    useState(initialContext?.laboratoryId ?? 'all')
 
   const isSupport =
     role === 'support-coordinator'
@@ -580,7 +583,8 @@ export default function IncidentsPage({
                           onNavigate(
                             getIncidentRoute(
                               incident.type
-                            )
+                            ),
+                            { laboratoryId: incident.laboratoryId ?? undefined, weekOffset }
                           )
                         }
                       >

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useDemo } from './context/useDemo'
 import { loadIdentity, saveIdentity } from './context/demoStorage'
 
 import MainLayout from './layouts/MainLayout'
 
+import type { NavigationContext } from './domain/navigation'
 import type { Role } from './domain/roles'
 
 import { profiles } from './mocks/profiles'
@@ -11,40 +12,42 @@ import { navigation } from './config/navigation'
 
 // Support coordination
 
-import SupportDashboard from './pages/support/SupportDashboard'
-import PaymentsPage from './pages/support/PaymentsPage'
-import PoliciesPage from './pages/support/PoliciesPage'
-import RecruitmentPage from './pages/support/RecruitmentPage'
+const SupportDashboard = lazy(() => import('./pages/support/SupportDashboard'))
+const PaymentsPage = lazy(() => import('./pages/support/PaymentsPage'))
+const PoliciesPage = lazy(() => import('./pages/support/PoliciesPage'))
+const RecruitmentPage = lazy(() => import('./pages/support/RecruitmentPage'))
 
 // Schedules
 
-import SchedulesPage from './pages/schedules/SchedulesPage'
-import ShiftRequestsPage from './pages/schedules/ShiftRequestsPage'
+const SchedulesPage = lazy(() => import('./pages/schedules/SchedulesPage'))
+const ShiftRequestsPage = lazy(() => import('./pages/schedules/ShiftRequestsPage'))
 
 // Student
 
-import StudentDashboard from './pages/student/StudentDashboard'
-import ReserveMachinePage from './pages/student/ReserveMachinePage'
-import MyReservationsPage from './pages/student/MyReservationsPage'
-import ApplicationsPage from './pages/student/ApplicationsPage'
+const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard'))
+const ReserveMachinePage = lazy(() => import('./pages/student/ReserveMachinePage'))
+const MyReservationsPage = lazy(() => import('./pages/student/MyReservationsPage'))
+const ApplicationsPage = lazy(() => import('./pages/student/ApplicationsPage'))
 
 // Assistant
 
-import AttendancePage from './pages/assistant/AttendancePage'
-import MyShiftsPage from './pages/assistant/MyShiftsPage'
-import ShiftOffersPage from './pages/assistant/ShiftOffersPage'
+const AttendancePage = lazy(() => import('./pages/assistant/AttendancePage'))
+const MyShiftsPage = lazy(() => import('./pages/assistant/MyShiftsPage'))
+const ShiftOffersPage = lazy(() => import('./pages/assistant/ShiftOffersPage'))
 
 // Laboratories and equipment
 
-import MachinesPage from './pages/machines/MachinesPage'
-import LaboratoriesPage from './pages/laboratories/LaboratoriesPage'
-import IncidentsPage from './pages/laboratories/IncidentsPage'
+const MachinesPage = lazy(() => import('./pages/machines/MachinesPage'))
+const LaboratoriesPage = lazy(() => import('./pages/laboratories/LaboratoriesPage'))
+const IncidentsPage = lazy(() => import('./pages/laboratories/IncidentsPage'))
 
 function App() {
   const { state } = useDemo()
   const [identity, setIdentity] = useState(loadIdentity)
   const role = identity.role
   const [activeItem, setActiveItem] = useState(() => navigation[role][0].id)
+  const [navigationContext, setNavigationContext] = useState<NavigationContext>({})
+  const [navigationVersion, setNavigationVersion] = useState(0)
   const assistant = state.assistants.find(item => item.userId === identity.assistantId)
     ?? state.assistants.find(item => item.userId === profiles.assistant.id)
     ?? state.assistants[0]
@@ -55,7 +58,7 @@ function App() {
   const currentProfiles = { ...profiles, [role]: profile }
 
   useEffect(() => { saveIdentity(identity) }, [identity])
-  useEffect(() => { window.scrollTo(0, 0) }, [activeItem, role, profile.id])
+  useEffect(() => { window.scrollTo(0, 0) }, [activeItem, role, profile.id, navigationVersion])
 
   const navigationItems = navigation[role]
 
@@ -66,17 +69,21 @@ function App() {
   function handleRoleChange(newRole: Role) {
     setIdentity(previous => ({ ...previous, role: newRole }))
 
+    setNavigationContext({})
+    setNavigationVersion(value => value + 1)
     setActiveItem(
       navigation[newRole][0].id
     )
   }
 
-  function handleNavigate(id: string) {
+  function handleNavigate(id: string, context: NavigationContext = {}) {
     const isAllowed = navigationItems.some(
       (item) => item.id === id
     )
 
     if (isAllowed) {
+      setNavigationContext(context)
+      setNavigationVersion(value => value + 1)
       setActiveItem(id)
     }
   }
@@ -121,7 +128,8 @@ function App() {
       case 'lab-schedules':
         return (
           <SchedulesPage
-            key={role}
+            key={`${role}-${profile.id}-${navigationVersion}`}
+            initialContext={navigationContext}
             role={role}
             profile={profile}
           />
@@ -227,7 +235,8 @@ function App() {
       case 'all-machines':
         return (
           <MachinesPage
-            key={`${role}-${activeItem}-${profile.id}`}
+            key={`${role}-${profile.id}-${navigationVersion}`}
+            initialContext={navigationContext}
             role={role}
             profile={profile}
           />
@@ -237,7 +246,8 @@ function App() {
       case 'lab-dashboard':
         return (
           <LaboratoriesPage
-            key={`${role}-${activeItem}-${profile.id}`}
+            key={`${role}-${profile.id}-${navigationVersion}`}
+            initialContext={navigationContext}
             role={role}
             profile={profile}
             onNavigate={handleNavigate}
@@ -247,7 +257,8 @@ function App() {
       case 'incidents':
         return (
           <IncidentsPage
-            key={profile.id}
+            key={`${role}-${profile.id}-${navigationVersion}`}
+            initialContext={navigationContext}
             role={role}
             profile={profile}
             onNavigate={handleNavigate}
@@ -284,7 +295,9 @@ function App() {
       onNavigate={handleNavigate}
       onRoleChange={handleRoleChange}
     >
-      {renderPage()}
+      <Suspense fallback={<div role="status" className="rounded-xl border border-border bg-surface p-6 text-sm text-muted">Cargando sección…</div>}>
+        {renderPage()}
+      </Suspense>
     </MainLayout>
   )
 }
